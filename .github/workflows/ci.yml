@@ -1,0 +1,48 @@
+name: ASIA CAFE CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    env:
+      NODE_ENV: test
+      MONGO_URI: mongodb://127.0.0.1:27017/asia_cafe
+      JWT_SECRET: ci_test_jwt_secret_change_in_production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Run Node.js test runner & Supertest suite
+        working-directory: backend
+        run: npm test
+
+  frontend-tests-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Run Vitest & React Testing Library
+        working-directory: frontend
+        run: npm test
+      - name: Run Vite production build
+        working-directory: frontend
+        run: npm run build

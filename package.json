@@ -1,0 +1,13 @@
+{
+  "name": "asia-cafe-ecosystem",
+  "version": "3.0.0",
+  "private": true,
+  "description": "ASIA CAFE — Enterprise Restaurant Ordering & Management Ecosystem",
+  "scripts": {
+    "dev": "node -e \"const { spawn } = require('child_process'); const opts = { stdio: 'inherit', shell: true }; const be = spawn('npm', ['run', 'dev'], { ...opts, cwd: 'backend' }); const fe = spawn('npm', ['run', 'dev'], { ...opts, cwd: 'frontend' }); process.on('SIGINT', () => { be.kill(); fe.kill(); process.exit(0); });\"",
+    "start": "node -e \"const { spawn } = require('child_process'); const opts = { stdio: 'inherit', shell: true }; spawn('npm', ['start'], { ...opts, cwd: 'backend' }); spawn('npm', ['run', 'dev'], { ...opts, cwd: 'frontend' });\"",
+    "seed": "npm run seed --prefix backend",
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "build": "npm run build --prefix frontend"
+  }
+}
