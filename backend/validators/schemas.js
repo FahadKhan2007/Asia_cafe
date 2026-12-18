@@ -67,7 +67,9 @@ const createOrderSchema = z.object({
           .optional()
           .default([]),
         removedIngredients: z.array(z.string()).optional().default([]),
-        specialInstructions: z.string().max(400).optional().default('')
+        specialInstructions: z.string().max(400).optional().default(''),
+        comboGroupId: z.string().max(80).optional().default(''),
+        comboLabel: z.string().max(120).optional().default('')
       })
     )
     .min(1, 'Order must contain at least one item'),

@@ -107,6 +107,7 @@ const Navbar = () => {
     { name: t('mealBuilder'), path: '/meal-builder' },
     { name: t('reservations'), path: '/reservations' },
     { name: t('trackOrder'), path: '/track-order' },
+    { name: t('about'), path: '/about' },
     { name: t('contact'), path: '/contact' }
   ];
 
@@ -265,7 +266,7 @@ const Navbar = () => {
                   key={link.path}
                   to={link.path}
                   className={({ isActive }) =>
-                    `px-2.5 xl:px-3.5 py-1.5 rounded-full text-[11px] xl:text-xs font-bold whitespace-nowrap transition-all ${
+                    `px-2 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold whitespace-nowrap transition-all ${
                       isActive
                         ? 'bg-[#DC2626] text-white shadow-sm'
                         : 'text-slate-700 dark:text-slate-300 hover:text-[#DC2626] dark:hover:text-[#F59E0B]'

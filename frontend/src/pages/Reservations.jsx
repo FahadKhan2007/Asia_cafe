@@ -17,6 +17,16 @@ const TIME_SLOTS = [
 
 const AREAS = ['Indoor Lounge', 'Family Hall', 'Outdoor Patio', 'VIP Booth'];
 
+const STATUS_BADGE = {
+  Pending: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+  Confirmed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+  Seated: 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
+  Completed: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+  Cancelled: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+  Rejected: 'bg-red-100 text-[#DC2626] dark:bg-red-950/50 dark:text-red-300',
+  'No-Show': 'bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300'
+};
+
 const Reservations = () => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -34,6 +44,26 @@ const Reservations = () => {
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(null);
   const [myReservations, setMyReservations] = useState([]);
+  const [zoneAvailability, setZoneAvailability] = useState({});
+  const [lookupForm, setLookupForm] = useState({ reservationNumber: '', email: '' });
+  const [lookupResult, setLookupResult] = useState(null);
+  const [lookingUp, setLookingUp] = useState(false);
+
+  const loadAvailability = async (date, time, guests) => {
+    if (!date || !time) return;
+    try {
+      const { data } = await API.get('/reservations/availability', {
+        params: { date, time, guests }
+      });
+      setZoneAvailability(data?.zones || {});
+    } catch {
+      setZoneAvailability({});
+    }
+  };
+
+  useEffect(() => {
+    loadAvailability(form.date, form.time, form.guests);
+  }, [form.date, form.time, form.guests]);
 
   const loadMyReservations = async () => {
     if (!user) return;
@@ -64,11 +94,32 @@ const Reservations = () => {
       const { data } = await API.post('/reservations', form);
       setConfirmed(data.reservation);
       toast.success(`Table reservation #${data.reservation.reservationNumber} submitted!`);
+      loadAvailability(form.date, form.time, form.guests);
       if (user) loadMyReservations();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to reserve table.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleLookup = async (e) => {
+    e.preventDefault();
+    if (!lookupForm.reservationNumber.trim() || !lookupForm.email.trim()) return;
+    setLookingUp(true);
+    setLookupResult(null);
+    try {
+      const { data } = await API.get('/reservations/lookup', {
+        params: {
+          reservationNumber: lookupForm.reservationNumber.trim(),
+          email: lookupForm.email.trim()
+        }
+      });
+      setLookupResult(data.reservation);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Reservation not found');
+    } finally {
+      setLookingUp(false);
     }
   };
 
@@ -193,22 +244,40 @@ const Reservations = () => {
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold mb-2">Dining Zone</label>
+                <label className="block text-xs font-bold mb-2">Dining Zone (Live Availability)</label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {AREAS.map((area) => (
-                    <button
-                      key={area}
-                      type="button"
-                      onClick={() => setForm({ ...form, tableArea: area })}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${
-                        form.tableArea === area
-                          ? 'bg-[#DC2626] border-[#DC2626] text-white'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      {area}
-                    </button>
-                  ))}
+                  {AREAS.map((area) => {
+                    const info = zoneAvailability[area];
+                    const isFull = info ? !info.available : false;
+                    return (
+                      <button
+                        key={area}
+                        type="button"
+                        disabled={isFull}
+                        onClick={() => setForm({ ...form, tableArea: area })}
+                        className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all text-left disabled:opacity-45 disabled:cursor-not-allowed ${
+                          form.tableArea === area
+                            ? 'bg-[#DC2626] border-[#DC2626] text-white'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <p>{area}</p>
+                        {info && (
+                          <p
+                            className={`text-[10px] font-semibold mt-0.5 ${
+                              form.tableArea === area
+                                ? 'text-white/90'
+                                : isFull
+                                ? 'text-[#DC2626]'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {isFull ? 'Slot Full' : `${info.tablesRemaining} table(s) • ${info.seatsRemaining} seats`}
+                          </p>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -233,6 +302,57 @@ const Reservations = () => {
                 </button>
               </div>
             </form>
+          )}
+        </div>
+
+        {/* Check Reservation Status by Reference */}
+        <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-3xl p-6 space-y-4">
+          <h2 className="font-heading font-bold text-lg text-[#0F172A] dark:text-white">
+            Check Reservation Status
+          </h2>
+          <form onSubmit={handleLookup} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={lookupForm.reservationNumber}
+              onChange={(e) => setLookupForm({ ...lookupForm, reservationNumber: e.target.value.toUpperCase() })}
+              placeholder="Reference (e.g. RSV-12345)"
+              className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono uppercase"
+            />
+            <input
+              type="email"
+              required
+              value={lookupForm.email}
+              onChange={(e) => setLookupForm({ ...lookupForm, email: e.target.value })}
+              placeholder="Booking Email"
+              className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={lookingUp}
+              className="bg-[#0F172A] dark:bg-[#F59E0B] text-white dark:text-[#0F172A] px-5 py-2.5 rounded-xl font-black text-xs"
+            >
+              {lookingUp ? 'Checking...' : 'Check Status'}
+            </button>
+          </form>
+
+          {lookupResult && (
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-bold text-xs text-[#DC2626]">{lookupResult.reservationNumber}</span>
+                  <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${STATUS_BADGE[lookupResult.status] || 'bg-slate-200'}`}>
+                    {lookupResult.status}
+                  </span>
+                </div>
+                <p className="font-bold text-sm mt-1">
+                  {lookupResult.date} • {lookupResult.time} ({lookupResult.guests} Guests • {lookupResult.tableArea})
+                </p>
+                {lookupResult.rejectionReason && (
+                  <p className="text-xs text-[#DC2626] mt-1">Note: {lookupResult.rejectionReason}</p>
+                )}
+              </div>
+            </div>
           )}
         </div>
 

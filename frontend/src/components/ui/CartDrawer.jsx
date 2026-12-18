@@ -14,6 +14,7 @@ const CartDrawer = () => {
     updateQuantity,
     removeFromCart,
     subtotal,
+    comboDiscount,
     totalCartCount,
     freeDeliveryRemaining,
     freeDeliveryProgress,
@@ -106,7 +107,22 @@ const CartDrawer = () => {
                     />
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-xs text-[#0F172A] dark:text-white truncate">{item.name}</p>
-                      <p className="text-[11px] text-slate-500">{item.size}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {item.size}
+                        {item.addOns?.length ? ` • +${item.addOns.length} add-on` : ''}
+                      </p>
+                      {item.comboGroupId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCartDrawerOpen(false);
+                            navigate(`/meal-builder?editCombo=${encodeURIComponent(item.comboGroupId)}`);
+                          }}
+                          className="text-[10px] font-bold text-[#DC2626] dark:text-[#F59E0B] hover:underline mt-0.5"
+                        >
+                          Edit Meal Combo
+                        </button>
+                      )}
                       <div className="flex items-center justify-between mt-2">
                         <div className="flex items-center gap-2 bg-white dark:bg-[#0F172A] rounded-lg px-2 py-0.5 border border-slate-200 dark:border-slate-700">
                           <button onClick={() => updateQuantity(item.cartKey, item.quantity - 1)} aria-label="Decrease">
@@ -132,9 +148,15 @@ const CartDrawer = () => {
 
             {cartItems.length > 0 && (
               <div className="p-5 border-t border-slate-200 dark:border-slate-800 space-y-3 bg-slate-50 dark:bg-[#1E293B]">
+                {comboDiscount > 0 && (
+                  <div className="flex justify-between text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    <span>Combo Savings</span>
+                    <span>-{formatPKR(comboDiscount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm font-black">
                   <span>Subtotal</span>
-                  <span className="text-[#DC2626] dark:text-[#F59E0B]">{formatPKR(subtotal)}</span>
+                  <span className="text-[#DC2626] dark:text-[#F59E0B]">{formatPKR(subtotal - comboDiscount)}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Link

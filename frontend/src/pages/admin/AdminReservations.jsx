@@ -26,8 +26,14 @@ const AdminReservations = () => {
   }, [statusFilter]);
 
   const updateStatus = async (id, status) => {
+    let rejectionReason = '';
+    if (status === 'Rejected') {
+      const reason = window.prompt('Optional reason for rejecting this reservation:', 'Requested dining zone unavailable at this time');
+      if (reason === null) return;
+      rejectionReason = reason;
+    }
     try {
-      await API.put(`/reservations/${id}/status`, { status });
+      await API.put(`/reservations/${id}/status`, { status, rejectionReason });
       toast.success(`Reservation updated to ${status}`);
       loadReservations();
     } catch (err) {
@@ -53,7 +59,9 @@ const AdminReservations = () => {
           <option value="all">All Statuses</option>
           <option value="Pending">Pending</option>
           <option value="Confirmed">Confirmed</option>
+          <option value="Seated">Seated</option>
           <option value="Completed">Completed</option>
+          <option value="Rejected">Rejected</option>
           <option value="Cancelled">Cancelled</option>
           <option value="No-Show">No-Show</option>
         </select>
@@ -88,26 +96,54 @@ const AdminReservations = () => {
                     {r.specialRequests && <p className="text-[11px] italic text-slate-500">{r.specialRequests}</p>}
                   </td>
                   <td className="p-4">
-                    <span className="px-2.5 py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-950/50 text-[#D97706] dark:text-[#F59E0B]">
+                    <span
+                      className={`px-2.5 py-1 rounded-full font-bold ${
+                        r.status === 'Confirmed'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                          : r.status === 'Rejected' || r.status === 'Cancelled'
+                          ? 'bg-red-100 dark:bg-red-950/50 text-[#DC2626] dark:text-red-300'
+                          : 'bg-amber-100 dark:bg-amber-950/50 text-[#D97706] dark:text-[#F59E0B]'
+                      }`}
+                    >
                       {r.status}
                     </span>
+                    {r.rejectionReason && (
+                      <p className="text-[11px] text-slate-500 mt-1">{r.rejectionReason}</p>
+                    )}
                   </td>
-                  <td className="p-4 text-right space-x-2">
+                  <td className="p-4 text-right space-x-1.5 whitespace-nowrap">
                     <button
+                      type="button"
                       onClick={() => updateStatus(r._id, 'Confirmed')}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Confirm
                     </button>
                     <button
-                      onClick={() => updateStatus(r._id, 'Completed')}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold"
+                      type="button"
+                      onClick={() => updateStatus(r._id, 'Seated')}
+                      className="px-2.5 py-1.5 rounded-lg bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold"
                     >
                       Seated
                     </button>
                     <button
+                      type="button"
+                      onClick={() => updateStatus(r._id, 'Completed')}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold"
+                    >
+                      Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateStatus(r._id, 'Rejected')}
+                      className="px-2.5 py-1.5 rounded-lg bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 font-bold"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => updateStatus(r._id, 'Cancelled')}
-                      className="px-2.5 py-1.5 rounded-lg bg-red-100 text-[#DC2626] font-bold inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg bg-red-100 dark:bg-red-950/50 text-[#DC2626] dark:text-red-300 font-bold inline-flex items-center gap-1"
                     >
                       <XCircle className="w-3.5 h-3.5" /> Cancel
                     </button>

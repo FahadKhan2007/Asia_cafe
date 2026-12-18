@@ -111,4 +111,79 @@ describe('V2 Phase 6: AI/Smart Food Recommendations & Custom Meal Deal Builder',
     createdIds.orders.push(ordRes.body.order._id);
     assert.equal(ordRes.body.order.discountPrice, 270);
   });
+
+  it('Validates custom Meal Builder sizes, add-ons, and comboGroupId server-side pricing in /api/orders', async () => {
+    const customBurger = await Product.findByIdAndUpdate(
+      burgerProd._id,
+      {
+        $set: {
+          customizationOptions: {
+            sizes: [
+              { name: 'Regular', extraPrice: 0 },
+              { name: 'Large', extraPrice: 200 }
+            ],
+            addOns: [{ name: 'Extra Cheddar', price: 150 }],
+            removableIngredients: ['No Pickles']
+          }
+        }
+      },
+      { new: true }
+    );
+
+    const calcRes = await request(app)
+      .post('/api/meal-deals/calculate')
+      .send({
+        slotDetails: {
+          mainId: {
+            productId: customBurger._id,
+            size: 'Large',
+            addOns: [{ name: 'Extra Cheddar', price: 1 }], // spoofed price must be ignored
+            removedIngredients: ['No Pickles']
+          },
+          drinkId: {
+            productId: drinkProd._id,
+            size: 'Regular'
+          }
+        }
+      });
+
+    assert.equal(calcRes.status, 200);
+    // 800 + 200 + 150 = 1150; drink = 250; subtotal = 1400; 2 items = 8% = 112 discount -> 1288
+    assert.equal(calcRes.body.itemsSubtotalPKR, 1400);
+    assert.equal(calcRes.body.discountPercent, 8);
+    assert.equal(calcRes.body.comboDiscountPKR, 112);
+    assert.equal(calcRes.body.finalComboPricePKR, 1288);
+
+    const comboGroupId = `combo-test-${Date.now()}`;
+    const orderRes = await request(app)
+      .post('/api/orders')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        orderItems: [
+          {
+            product: customBurger._id.toString(),
+            quantity: 1,
+            size: 'Large',
+            addOns: [{ name: 'Extra Cheddar', price: 1 }],
+            removedIngredients: ['No Pickles'],
+            comboGroupId,
+            comboLabel: 'Custom 2-Item Meal Deal (8% OFF)'
+          },
+          {
+            product: drinkProd._id.toString(),
+            quantity: 1,
+            size: 'Regular',
+            comboGroupId,
+            comboLabel: 'Custom 2-Item Meal Deal (8% OFF)'
+          }
+        ],
+        customerInfo: { name: 'Combo Lover', phone: '03001234567', email: 'combo@asiacafe.test' },
+        orderType: 'pickup'
+      });
+
+    assert.equal(orderRes.status, 201);
+    createdIds.orders.push(orderRes.body.order._id);
+    assert.equal(orderRes.body.order.itemsPrice, 1400);
+    assert.equal(orderRes.body.order.discountPrice, 112);
+  });
 });

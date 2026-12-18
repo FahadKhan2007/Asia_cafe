@@ -25,6 +25,8 @@ const orderItemSchema = new mongoose.Schema({
   ],
   removedIngredients: [{ type: String }],
   specialInstructions: { type: String, default: '' },
+  comboGroupId: { type: String, default: '' },
+  comboLabel: { type: String, default: '' },
   kitchenStation: {
     type: String,
     enum: KITCHEN_STATIONS,

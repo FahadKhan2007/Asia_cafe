@@ -24,6 +24,7 @@ const Checkout = () => {
     cartItems,
     subtotal,
     discount,
+    comboDiscount,
     loyaltyValue,
     redeemPoints,
     setRedeemPoints,
@@ -111,7 +112,7 @@ const Checkout = () => {
 
   const activeProviderCfg = (paymentConfig.providers || []).find((p) => p.id === selectedProvider);
   const onlineReady = Boolean(paymentConfig.anyConfigured && activeProviderCfg?.configured);
-  const maxRedeemablePts = Math.min(user?.loyaltyPoints || 0, Math.floor(Math.max(0, subtotal - discount)));
+  const maxRedeemablePts = Math.min(user?.loyaltyPoints || 0, Math.floor(Math.max(0, subtotal - discount - comboDiscount)));
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
@@ -140,7 +141,9 @@ const Checkout = () => {
           spiceChoice: i.spiceChoice || '',
           addOns: i.addOns || [],
           removedIngredients: i.removedIngredients || [],
-          specialInstructions: i.specialInstructions || ''
+          specialInstructions: i.specialInstructions || '',
+          comboGroupId: i.comboGroupId || '',
+          comboLabel: i.comboLabel || ''
         })),
         customerInfo,
         orderType,
@@ -583,6 +586,12 @@ const Checkout = () => {
                     <span>-{formatPKR(discount)}</span>
                   </div>
                 )}
+                {comboDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-600 font-bold">
+                    <span>Meal Combo Savings</span>
+                    <span>-{formatPKR(comboDiscount)}</span>
+                  </div>
+                )}
                 {loyaltyValue > 0 && (
                   <div className="flex justify-between text-[#F59E0B] font-bold">
                     <span>Loyalty Points Discount</span>
@@ -619,7 +628,11 @@ const Checkout = () => {
                 className="w-full bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-50 text-white py-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#DC2626]/25"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                {submitting ? 'Placing Order...' : `Confirm Order • ${formatPKR(total)}`}
+                {submitting
+                  ? 'Placing Order...'
+                  : `Confirm Order • ${formatPKR(
+                      Math.max(0, total - (appliedGiftCard ? Math.min(total, appliedGiftCard.balancePKR) : 0))
+                    )}`}
               </button>
 
               <p className="text-[11px] text-center text-slate-500 flex items-center justify-center gap-1.5">

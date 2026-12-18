@@ -27,10 +27,12 @@ const reservationSchema = new mongoose.Schema(
     specialRequests: { type: String, default: '' },
     status: {
       type: String,
-      enum: ['Pending', 'Confirmed', 'Seated', 'Completed', 'Cancelled', 'No-Show'],
+      enum: ['Pending', 'Confirmed', 'Seated', 'Completed', 'Cancelled', 'Rejected', 'No-Show'],
       default: 'Pending',
       index: true
     },
+    tableAssigned: { type: String, default: '' },
+    rejectionReason: { type: String, default: '' },
     cancellationReason: { type: String, default: '' }
   },
   {
@@ -38,9 +40,15 @@ const reservationSchema = new mongoose.Schema(
   }
 );
 
-reservationSchema.pre('save', function (next) {
+reservationSchema.pre('save', async function (next) {
   if (!this.reservationNumber) {
-    this.reservationNumber = `RSV-${Math.floor(10000 + Math.random() * 90000)}`;
+    let candidate = '';
+    for (let i = 0; i < 6; i += 1) {
+      candidate = `RSV-${Math.floor(10000 + Math.random() * 90000)}`;
+      const exists = await this.constructor.exists({ reservationNumber: candidate });
+      if (!exists) break;
+    }
+    this.reservationNumber = candidate || `RSV-${Date.now().toString().slice(-6)}`;
   }
   next();
 });

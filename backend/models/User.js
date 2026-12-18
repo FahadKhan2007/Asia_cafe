@@ -27,6 +27,8 @@ const savedCartItemSchema = new mongoose.Schema(
     addOns: [{ name: String, price: Number }],
     removedIngredients: [String],
     specialInstructions: String,
+    comboGroupId: { type: String, default: '' },
+    comboLabel: { type: String, default: '' },
     itemTotal: Number
   },
   { _id: false }

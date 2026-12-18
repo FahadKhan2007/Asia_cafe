@@ -25,6 +25,7 @@ const Cart = () => {
     updateQuantity,
     subtotal,
     discount,
+    comboDiscount,
     deliveryFee,
     tax,
     total,
@@ -164,32 +165,52 @@ const Cart = () => {
                     className="w-20 h-20 rounded-xl object-cover shrink-0 bg-slate-100 dark:bg-slate-900"
                   />
                   <div className="space-y-1">
-                    <Link
-                      to={`/food/${item.slug || ''}`}
-                      className="font-heading font-bold text-base text-[#0F172A] dark:text-white hover:text-[#DC2626]"
-                    >
-                      {item.name}
-                    </Link>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Size: <strong>{item.size}</strong>
-                      {item.spiceChoice ? ` • Spice: ${item.spiceChoice}` : ''}
-                      {item.drinkChoice ? ` • Drink: ${item.drinkChoice}` : ''}
-                    </p>
-                    {item.addOns?.length > 0 && (
-                      <p className="text-[11px] text-[#DC2626] dark:text-[#F59E0B] font-semibold">
-                        + {item.addOns.map((a) => a.name).join(', ')}
+                      <Link
+                        to={`/food/${item.slug || ''}`}
+                        className="font-heading font-bold text-base text-[#0F172A] dark:text-white hover:text-[#DC2626]"
+                      >
+                        {item.name}
+                      </Link>
+                      {item.comboGroupId && (
+                        <span className="inline-block ml-2 px-2 py-0.5 rounded-full text-[10px] font-black bg-[#F59E0B]/20 text-[#D97706] dark:text-[#F59E0B]">
+                          {item.comboLabel || 'Meal Combo'}
+                        </span>
+                      )}
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Size: <strong>{item.size}</strong>
+                        {item.spiceChoice ? ` • Spice: ${item.spiceChoice}` : ''}
+                        {item.drinkChoice ? ` • Drink: ${item.drinkChoice}` : ''}
                       </p>
-                    )}
-                    {item.specialInstructions && (
-                      <p className="text-[11px] italic text-slate-500">&ldquo;{item.specialInstructions}&rdquo;</p>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleEditCustomization(item)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#DC2626] dark:text-[#F59E0B] hover:underline pt-1"
-                    >
-                      <SlidersHorizontal className="w-3 h-3" /> Edit Customization
-                    </button>
+                      {item.addOns?.length > 0 && (
+                        <p className="text-[11px] text-[#DC2626] dark:text-[#F59E0B] font-semibold">
+                          + {item.addOns.map((a) => a.name).join(', ')}
+                        </p>
+                      )}
+                      {item.removedIngredients?.length > 0 && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Removed: {item.removedIngredients.join(', ')}
+                        </p>
+                      )}
+                      {item.specialInstructions && (
+                        <p className="text-[11px] italic text-slate-500">&ldquo;{item.specialInstructions}&rdquo;</p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleEditCustomization(item)}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#DC2626] dark:text-[#F59E0B] hover:underline"
+                        >
+                          <SlidersHorizontal className="w-3 h-3" /> Edit Customization
+                        </button>
+                        {item.comboGroupId && (
+                          <Link
+                            to={`/meal-builder?editCombo=${encodeURIComponent(item.comboGroupId)}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F172A] dark:text-slate-200 hover:text-[#DC2626] underline"
+                          >
+                            Edit Meal Combo
+                          </Link>
+                        )}
+                      </div>
                   </div>
                 </div>
 
@@ -282,6 +303,12 @@ const Cart = () => {
                   <div className="flex justify-between text-emerald-600 font-bold">
                     <span>Coupon Discount</span>
                     <span>-{formatPKR(discount)}</span>
+                  </div>
+                )}
+                {comboDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-600 font-bold">
+                    <span>Meal Builder Combo Savings</span>
+                    <span>-{formatPKR(comboDiscount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">

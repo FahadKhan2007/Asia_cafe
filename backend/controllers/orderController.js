@@ -6,6 +6,7 @@ const LoyaltyTransaction = require('../models/LoyaltyTransaction');
 const Delivery = require('../models/Delivery');
 const GiftCard = require('../models/GiftCard');
 const { evaluateCouponForOrder } = require('./couponController');
+const { computeComboDiscountPercent } = require('./aiMealController');
 const { deductInventoryForOrder, restoreInventoryForOrder } = require('../services/inventoryService');
 const { notifyOrderPlaced, notifyOrderStatusChanged } = require('../services/notificationService');
 const { recordAudit } = require('../services/auditService');
@@ -193,6 +194,8 @@ exports.createOrder = async (req, res, next) => {
           ? item.removedIngredients.slice(0, 15)
           : [],
         specialInstructions: String(item.specialInstructions || '').slice(0, 300),
+        comboGroupId: String(item.comboGroupId || '').slice(0, 80),
+        comboLabel: String(item.comboLabel || '').slice(0, 120),
         kitchenStation: resolveKitchenStation(dbProduct.name, dbProduct.category?.slug),
         prepStatus: 'Pending',
         itemTotal: fromPaisa(itemTotalPaisa)
@@ -230,6 +233,23 @@ exports.createOrder = async (req, res, next) => {
     let validatedCoupon = null;
     let couponFreeDelivery = false;
 
+    // Server-verified Meal Builder Combo Discounts (grouped by comboGroupId)
+    let comboDiscountPaisa = 0;
+    const comboGroups = new Map();
+    for (const vItem of validatedOrderItems) {
+      if (!vItem.comboGroupId) continue;
+      if (!comboGroups.has(vItem.comboGroupId)) comboGroups.set(vItem.comboGroupId, []);
+      comboGroups.get(vItem.comboGroupId).push(vItem);
+    }
+    for (const groupItems of comboGroups.values()) {
+      const distinctProducts = new Set(groupItems.map((i) => String(i.product)));
+      const pct = computeComboDiscountPercent(distinctProducts.size);
+      if (pct > 0) {
+        const groupTotalPaisa = groupItems.reduce((sum, i) => sum + toPaisa(i.itemTotal || 0), 0);
+        comboDiscountPaisa += calcPercentPaisa(groupTotalPaisa, pct);
+      }
+    }
+
     if (couponCode) {
       const couponEval = await evaluateCouponForOrder({
         code: couponCode,
@@ -245,6 +265,8 @@ exports.createOrder = async (req, res, next) => {
         couponFreeDelivery = couponEval.grantsFreeDelivery;
       }
     }
+
+    discountPaisa = Math.min(itemsPaisa, discountPaisa + comboDiscountPaisa);
 
     // Loyalty Points Redemption (for logged-in users)
     let loyaltyDiscountPaisa = 0;

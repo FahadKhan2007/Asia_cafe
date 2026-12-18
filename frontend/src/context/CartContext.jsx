@@ -111,7 +111,9 @@ export const CartProvider = ({ children }) => {
         spiceChoice: item.spiceChoice || '',
         addOns: item.addOns || [],
         removedIngredients: item.removedIngredients || [],
-        specialInstructions: item.specialInstructions || ''
+        specialInstructions: item.specialInstructions || '',
+        comboGroupId: item.comboGroupId || '',
+        comboLabel: item.comboLabel || ''
       }));
       API.put('/auth/cart', { items: payload }).catch(() => {});
     }
@@ -135,10 +137,18 @@ export const CartProvider = ({ children }) => {
     }
   }, [coupon]);
 
-  const generateCartKey = (productId, size, addOns, removed, drinkChoice = '', spiceChoice = '') => {
+  const generateCartKey = (
+    productId,
+    size,
+    addOns,
+    removed,
+    drinkChoice = '',
+    spiceChoice = '',
+    comboGroupId = ''
+  ) => {
     const addOnKey = (addOns || []).map((a) => a.name).sort().join('|');
     const removedKey = (removed || []).sort().join('|');
-    return `${productId}_${size || 'std'}_${drinkChoice || 'nodrink'}_${spiceChoice || 'nospice'}_${addOnKey}_${removedKey}`;
+    return `${comboGroupId || 'single'}_${productId}_${size || 'std'}_${drinkChoice || 'nodrink'}_${spiceChoice || 'nospice'}_${addOnKey}_${removedKey}`;
   };
 
   const computeUnitPrice = (product, customization = {}) => {
@@ -157,11 +167,21 @@ export const CartProvider = ({ children }) => {
     const specialInstructions = customization.specialInstructions || '';
     const drinkChoice = customization.drinkChoice || '';
     const spiceChoice = customization.spiceChoice || '';
+    const comboGroupId = customization.comboGroupId || '';
+    const comboLabel = customization.comboLabel || '';
     const sizeExtra = Number(customization.sizeExtra) || 0;
     const drinkExtra = Number(customization.drinkExtra) || 0;
 
     const unitPrice = computeUnitPrice(product, customization);
-    const cartKey = generateCartKey(product._id, size, addOns, removedIngredients, drinkChoice, spiceChoice);
+    const cartKey = generateCartKey(
+      product._id,
+      size,
+      addOns,
+      removedIngredients,
+      drinkChoice,
+      spiceChoice,
+      comboGroupId
+    );
 
     setCartItems((prevItems) => {
       const existingIndex = prevItems.findIndex((item) => item.cartKey === cartKey);
@@ -195,10 +215,68 @@ export const CartProvider = ({ children }) => {
           addOns,
           removedIngredients,
           specialInstructions,
+          comboGroupId,
+          comboLabel,
           itemTotal: Math.round(unitPrice * quantity * 100) / 100
         }
       ];
     });
+  };
+
+  const addMealComboToCart = (comboEntries = [], existingComboGroupId = null) => {
+    if (!Array.isArray(comboEntries) || comboEntries.length === 0) return null;
+    const groupId = existingComboGroupId || `combo-${Date.now()}`;
+    const distinctCount = new Set(comboEntries.map((e) => e.product?._id)).size;
+    const pct = distinctCount >= 4 ? 15 : distinctCount === 3 ? 12 : distinctCount === 2 ? 8 : 0;
+    const label = pct > 0 ? `Custom ${distinctCount}-Item Meal Deal (${pct}% OFF)` : 'Custom Meal Deal';
+
+    setCartItems((prev) => {
+      const filtered = existingComboGroupId ? prev.filter((item) => item.comboGroupId !== existingComboGroupId) : prev;
+      const newItems = comboEntries.map(({ product, customization = {}, quantity = 1 }) => {
+        const size = customization.size || product.customizationOptions?.sizes?.[0]?.name || 'Regular';
+        const addOns = customization.addOns || [];
+        const removedIngredients = customization.removedIngredients || [];
+        const specialInstructions = customization.specialInstructions || 'Custom Meal Deal Builder';
+        const drinkChoice = customization.drinkChoice || '';
+        const spiceChoice = customization.spiceChoice || product.spiceLevel || 'Mild';
+        const sizeExtra = Number(customization.sizeExtra) || 0;
+        const drinkExtra = Number(customization.drinkExtra) || 0;
+        const unitPrice = computeUnitPrice(product, customization);
+        const cartKey = generateCartKey(
+          product._id,
+          size,
+          addOns,
+          removedIngredients,
+          drinkChoice,
+          spiceChoice,
+          groupId
+        );
+        return {
+          cartKey,
+          product: product._id,
+          name: product.name,
+          slug: product.slug,
+          image: product.image,
+          price: unitPrice,
+          basePrice:
+            product.discountPrice && product.discountPrice > 0 ? product.discountPrice : product.price,
+          sizeExtra,
+          drinkExtra,
+          quantity,
+          size,
+          drinkChoice,
+          spiceChoice,
+          addOns,
+          removedIngredients,
+          specialInstructions,
+          comboGroupId: groupId,
+          comboLabel: label,
+          itemTotal: Math.round(unitPrice * quantity * 100) / 100
+        };
+      });
+      return [...filtered, ...newItems];
+    });
+    return groupId;
   };
 
   const updateCartItemCustomization = (oldCartKey, product, newCustomization) => {
@@ -302,10 +380,29 @@ export const CartProvider = ({ children }) => {
     discount = Math.round(discount * 100) / 100;
   }
 
+  const comboDiscount = (() => {
+    const groups = new Map();
+    for (const item of cartItems) {
+      if (!item.comboGroupId) continue;
+      if (!groups.has(item.comboGroupId)) groups.set(item.comboGroupId, []);
+      groups.get(item.comboGroupId).push(item);
+    }
+    let totalSaved = 0;
+    for (const group of groups.values()) {
+      const distinctCount = new Set(group.map((i) => String(i.product))).size;
+      const pct = distinctCount >= 4 ? 15 : distinctCount === 3 ? 12 : distinctCount === 2 ? 8 : 0;
+      if (pct > 0) {
+        const groupSum = group.reduce((s, i) => s + Number(i.itemTotal || 0), 0);
+        totalSaved += Math.round(((groupSum * pct) / 100) * 100) / 100;
+      }
+    }
+    return Math.min(subtotal, Math.round(totalSaved * 100) / 100);
+  })();
+
   const loyaltyValue = settings.loyaltyEnabled
     ? Math.min(
         Math.max(0, Number(redeemPoints) || 0) * (settings.loyaltyPointValueRs || 1),
-        Math.max(0, subtotal - discount)
+        Math.max(0, subtotal - discount - comboDiscount)
       )
     : 0;
 
@@ -323,7 +420,7 @@ export const CartProvider = ({ children }) => {
   const freeDeliveryRemaining = Math.max(0, freeThreshold - subtotal);
   const freeDeliveryProgress = Math.min(100, Math.round((subtotal / Math.max(1, freeThreshold)) * 100));
 
-  const taxableAmount = Math.max(0, subtotal - discount - loyaltyValue);
+  const taxableAmount = Math.max(0, subtotal - discount - comboDiscount - loyaltyValue);
   const tax = Math.round((taxableAmount * (Number(settings.taxPercentage) || 15)) / 100);
   const total = Math.max(0, Math.round((taxableAmount + deliveryFee + tax) * 100) / 100);
   const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -333,12 +430,14 @@ export const CartProvider = ({ children }) => {
       value={{
         cartItems,
         addToCart,
+        addMealComboToCart,
         updateCartItemCustomization,
         removeFromCart,
         updateQuantity,
         clearCart,
         subtotal,
         discount,
+        comboDiscount,
         loyaltyValue,
         redeemPoints,
         setRedeemPoints,

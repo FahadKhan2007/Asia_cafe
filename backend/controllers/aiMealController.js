@@ -16,6 +16,8 @@ const computeComboDiscountPercent = (slotCount) => {
   return 0;
 };
 
+exports.computeComboDiscountPercent = computeComboDiscountPercent;
+
 // Optional Gemini AI re-ranking when GEMINI_API_KEY is configured server-side
 const tryAiRanking = async (candidates, userContextSummary) => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -198,8 +200,78 @@ exports.getMealDealOptions = async (req, res, next) => {
   }
 };
 
-const evaluateMealSelectionServerSide = async (req, productIds, quantity = 1) => {
-  const uniqueIds = Array.from(new Set(productIds.filter(Boolean).map(String)));
+const resolveMealSizeFromDb = (dbSizes, requestedSize, globalMealSize) => {
+  if (!Array.isArray(dbSizes) || dbSizes.length === 0) {
+    return { sizeName: requestedSize || globalMealSize || 'Regular', sizeExtraPaisa: 0 };
+  }
+
+  if (requestedSize) {
+    const exact = dbSizes.find((s) => s.name.toLowerCase() === String(requestedSize).toLowerCase());
+    if (exact) {
+      return { sizeName: exact.name, sizeExtraPaisa: toPaisa(exact.extraPrice || 0) };
+    }
+  }
+
+  if (globalMealSize && globalMealSize !== 'Regular') {
+    const keyword = String(globalMealSize).toLowerCase();
+    const matched = dbSizes.find((s) => {
+      const n = s.name.toLowerCase();
+      if (keyword === 'medium') return n.includes('medium') || n.includes('double') || n.includes('12"');
+      if (keyword === 'large') return n.includes('large') || n.includes('jumbo') || n.includes('triple') || n.includes('14"') || n.includes('bucket') || n.includes('monster');
+      return n.includes(keyword);
+    });
+    if (matched) {
+      return { sizeName: matched.name, sizeExtraPaisa: toPaisa(matched.extraPrice || 0) };
+    }
+  }
+
+  return { sizeName: dbSizes[0]?.name || 'Regular', sizeExtraPaisa: toPaisa(dbSizes[0]?.extraPrice || 0) };
+};
+
+const normalizeMealSelections = ({ slots = {}, slotDetails = {}, items = [], mealSize = 'Regular' }) => {
+  if (Array.isArray(items) && items.length > 0) {
+    return items
+      .filter((it) => it && (it.productId || it.product))
+      .map((it) => ({
+        productId: String(it.productId || it.product),
+        size: it.size || '',
+        mealSize: it.mealSize || mealSize,
+        addOns: Array.isArray(it.addOns) ? it.addOns : [],
+        removedIngredients: Array.isArray(it.removedIngredients) ? it.removedIngredients : [],
+        spiceChoice: it.spiceChoice || '',
+        specialInstructions: String(it.specialInstructions || '').slice(0, 300)
+      }));
+  }
+
+  const slotKeys = ['mainId', 'sideId', 'drinkId', 'dessertId'];
+  const normalized = [];
+  for (const key of slotKeys) {
+    const detail = slotDetails?.[key];
+    const id = detail?.productId || slots?.[key];
+    if (!id) continue;
+    normalized.push({
+      productId: String(id),
+      size: detail?.size || '',
+      mealSize,
+      addOns: Array.isArray(detail?.addOns) ? detail.addOns : [],
+      removedIngredients: Array.isArray(detail?.removedIngredients) ? detail.removedIngredients : [],
+      spiceChoice: detail?.spiceChoice || '',
+      specialInstructions: String(detail?.specialInstructions || '').slice(0, 300)
+    });
+  }
+  return normalized;
+};
+
+const evaluateMealSelectionServerSide = async (req, selectionInput, quantity = 1) => {
+  const entries = Array.isArray(selectionInput)
+    ? selectionInput.filter(Boolean).map((item) =>
+        typeof item === 'string'
+          ? { productId: item, size: '', mealSize: 'Regular', addOns: [], removedIngredients: [], spiceChoice: '', specialInstructions: '' }
+          : item
+      )
+    : normalizeMealSelections(selectionInput || {});
+
+  const uniqueIds = Array.from(new Set(entries.map((e) => String(e.productId)).filter(Boolean)));
   if (uniqueIds.length === 0) {
     throw Object.assign(new Error('Select at least one dish for your meal deal'), { statusCode: 400 });
   }
@@ -209,39 +281,78 @@ const evaluateMealSelectionServerSide = async (req, productIds, quantity = 1) =>
     throw Object.assign(new Error('One or more selected items do not exist'), { statusCode: 404 });
   }
 
+  const prodMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
   const qty = Math.max(1, parseInt(quantity, 10) || 1);
   let rawItemsPaisa = 0;
   const resolvedItems = [];
+  const seenProdIds = new Set();
 
-  for (const prod of dbProducts) {
-    if (!prod.isAvailable || (typeof prod.stockQuantity === 'number' && prod.stockQuantity < qty)) {
-      throw Object.assign(new Error(`"${prod.name}" does not have sufficient stock`), { statusCode: 400 });
+  for (const entry of entries) {
+    const idStr = String(entry.productId);
+    if (seenProdIds.has(idStr)) continue;
+    seenProdIds.add(idStr);
+
+    const prod = prodMap.get(idStr);
+    if (!prod || !prod.isAvailable || (typeof prod.stockQuantity === 'number' && prod.stockQuantity < qty)) {
+      throw Object.assign(new Error(`"${prod?.name || 'Item'}" does not have sufficient stock`), { statusCode: 400 });
     }
-    const unitPrice = prod.discountPrice && prod.discountPrice > 0 ? prod.discountPrice : prod.price;
-    const unitPaisa = toPaisa(unitPrice);
-    rawItemsPaisa += unitPaisa * qty;
+
+    const basePrice = prod.discountPrice && prod.discountPrice > 0 ? prod.discountPrice : prod.price;
+    const basePaisa = toPaisa(basePrice);
+
+    const { sizeName, sizeExtraPaisa } = resolveMealSizeFromDb(
+      prod.customizationOptions?.sizes || [],
+      entry.size,
+      entry.mealSize
+    );
+
+    let addOnsPaisa = 0;
+    const verifiedAddOns = [];
+    const dbAddOns = prod.customizationOptions?.addOns || [];
+    for (const reqAddOn of entry.addOns || []) {
+      const targetName = typeof reqAddOn === 'string' ? reqAddOn : reqAddOn?.name;
+      if (!targetName) continue;
+      const matchedAddOn = dbAddOns.find((a) => a.name.toLowerCase() === String(targetName).toLowerCase());
+      if (matchedAddOn) {
+        const p = toPaisa(matchedAddOn.price || 0);
+        addOnsPaisa += p;
+        verifiedAddOns.push({ name: matchedAddOn.name, price: fromPaisa(p) });
+      }
+    }
+
+    const unitPaisa = Math.max(0, sumPaisa(basePaisa, sizeExtraPaisa, addOnsPaisa));
+    const itemTotalPaisa = unitPaisa * qty;
+    rawItemsPaisa += itemTotalPaisa;
+
     resolvedItems.push({
       product: prod._id,
       sku: prod.sku || '',
       name: prod.name,
       image: prod.image,
-      basePriceSnapshot: unitPrice,
+      basePriceSnapshot: basePrice,
       price: fromPaisa(unitPaisa),
       quantity: qty,
-      size: 'Regular',
+      size: sizeName,
+      sizeExtra: fromPaisa(sizeExtraPaisa),
+      addOns: verifiedAddOns,
+      removedIngredients: Array.isArray(entry.removedIngredients)
+        ? entry.removedIngredients.slice(0, 15).map((r) => String(r).slice(0, 60))
+        : [],
+      spiceChoice: entry.spiceChoice || prod.spiceLevel || 'Mild',
+      specialInstructions: String(entry.specialInstructions || 'Custom Meal Deal Builder').slice(0, 300),
       kitchenStation: resolveKitchenStation(prod.name, prod.category?.slug),
       prepStatus: 'Pending',
-      itemTotal: fromPaisa(unitPaisa * qty)
+      itemTotal: fromPaisa(itemTotalPaisa)
     });
   }
 
-  const discountPercent = computeComboDiscountPercent(uniqueIds.length);
+  const discountPercent = computeComboDiscountPercent(resolvedItems.length);
   const comboDiscountPaisa = calcPercentPaisa(rawItemsPaisa, discountPercent);
   const finalComboPaisa = Math.max(0, rawItemsPaisa - comboDiscountPaisa);
 
   return {
     resolvedItems,
-    slotCount: uniqueIds.length,
+    slotCount: resolvedItems.length,
     discountPercent,
     rawItemsPaisa,
     comboDiscountPaisa,
@@ -254,9 +365,8 @@ const evaluateMealSelectionServerSide = async (req, productIds, quantity = 1) =>
 // @access  Public
 exports.calculateMealDeal = async (req, res, next) => {
   try {
-    const { slots = {}, quantity = 1 } = req.body;
-    const productIds = [slots.mainId, slots.sideId, slots.drinkId, slots.dessertId].filter(Boolean);
-    const calc = await evaluateMealSelectionServerSide(req, productIds, quantity);
+    const { slots = {}, slotDetails = {}, items = [], mealSize = 'Regular', quantity = 1 } = req.body;
+    const calc = await evaluateMealSelectionServerSide(req, { slots, slotDetails, items, mealSize }, quantity);
 
     res.json({
       success: true,
@@ -280,13 +390,21 @@ exports.calculateMealDeal = async (req, res, next) => {
 // @access  Public / Optional Auth
 exports.placeMealDealOrder = async (req, res, next) => {
   try {
-    const { slots = {}, quantity = 1, customerInfo, orderType = 'pickup', shippingAddress = {} } = req.body;
+    const {
+      slots = {},
+      slotDetails = {},
+      items = [],
+      mealSize = 'Regular',
+      quantity = 1,
+      customerInfo,
+      orderType = 'pickup',
+      shippingAddress = {}
+    } = req.body;
     if (!customerInfo?.name || !customerInfo?.phone || !customerInfo?.email) {
       return res.status(400).json({ success: false, message: 'Customer name, phone, and email are required' });
     }
 
-    const productIds = [slots.mainId, slots.sideId, slots.drinkId, slots.dessertId].filter(Boolean);
-    const calc = await evaluateMealSelectionServerSide(req, productIds, quantity);
+    const calc = await evaluateMealSelectionServerSide(req, { slots, slotDetails, items, mealSize }, quantity);
 
     let setting = await Setting.findOne(scopeByTenant(req));
     if (!setting) setting = await Setting.create({ tenantId: req.tenantId || null });
