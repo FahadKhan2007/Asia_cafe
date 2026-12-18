@@ -19,8 +19,7 @@ import {
   ChefHat,
   Bike,
   CalendarClock,
-  Tag,
-  Languages
+  Tag
 } from 'lucide-react';
 import API from '../../api/api';
 import { useAuth } from '../../context/AuthContext';
@@ -28,7 +27,6 @@ import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSocket } from '../../context/SocketContext';
-import { useLanguage } from '../../context/LanguageContext';
 import { formatPKR } from '../../utils/currency';
 
 const Navbar = () => {
@@ -51,7 +49,6 @@ const Navbar = () => {
   const { totalFavoritesCount } = useWishlist();
   const { isDark, toggleTheme } = useTheme();
   const { notifications, unreadCount, markNotificationRead, markAllRead } = useSocket();
-  const { lang, toggleLanguage, t } = useLanguage();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -101,15 +98,15 @@ const Navbar = () => {
   };
 
   const navLinks = [
-    { name: t('home'), path: '/' },
-    { name: t('menu'), path: '/menu', hasMega: true },
-    { name: t('categories'), path: '/categories' },
-    { name: t('deals'), path: '/offers' },
-    { name: t('mealBuilder'), path: '/meal-builder' },
-    { name: t('reservations'), path: '/reservations' },
-    { name: t('trackOrder'), path: '/track-order' },
-    { name: t('about'), path: '/about' },
-    { name: t('contact'), path: '/contact' }
+    { name: 'Home', path: '/' },
+    { name: 'Menu', path: '/menu', hasMega: true },
+    { name: 'Categories', path: '/categories' },
+    { name: 'Deals', path: '/offers' },
+    { name: 'Meal Builder', path: '/meal-builder' },
+    { name: 'Reserve Table', path: '/reservations' },
+    { name: 'Track Order', path: '/track-order' },
+    { name: 'About Us', path: '/about' },
+    { name: 'Contact', path: '/contact' }
   ];
 
   return (
@@ -290,18 +287,6 @@ const Navbar = () => {
               className="p-2 rounded-xl bg-slate-100 dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
             >
               <Search className="w-4 h-4" />
-            </button>
-
-            {/* English / Urdu Toggle */}
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              aria-label="Toggle Language"
-              title="Switch English / اردو"
-              className="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors text-[11px] font-black inline-flex items-center gap-1"
-            >
-              <Languages className="w-3.5 h-3.5 text-[#DC2626]" />
-              <span>{lang === 'ur' ? 'EN' : 'اردو'}</span>
             </button>
 
             {/* Light / Dark Toggle */}

@@ -20,22 +20,19 @@ import { ToastProvider } from '../context/ToastContext';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { WishlistProvider } from '../context/WishlistContext';
-import { LanguageProvider } from '../context/LanguageContext';
 import MealBuilder from '../pages/MealBuilder';
 import Reservations from '../pages/Reservations';
 
 const Providers = ({ children }) => (
   <MemoryRouter>
     <ThemeProvider>
-      <LanguageProvider>
-        <ToastProvider>
+      <ToastProvider>
           <AuthProvider>
             <CartProvider>
               <WishlistProvider>{children}</WishlistProvider>
             </CartProvider>
           </AuthProvider>
         </ToastProvider>
-      </LanguageProvider>
     </ThemeProvider>
   </MemoryRouter>
 );

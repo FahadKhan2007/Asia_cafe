@@ -6,7 +6,6 @@ import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { SocketProvider } from './context/SocketContext';
-import { LanguageProvider } from './context/LanguageContext';
 import CartDrawer from './components/ui/CartDrawer';
 import FoodComparisonModal from './components/ui/FoodComparisonModal';
 
@@ -88,8 +87,7 @@ const StorefrontLayout = ({ children }) => (
 function App() {
   return (
     <ThemeProvider>
-      <LanguageProvider>
-        <ToastProvider>
+      <ToastProvider>
           <AuthProvider>
             <CartProvider>
               <WishlistProvider>
@@ -185,7 +183,6 @@ function App() {
           </CartProvider>
         </AuthProvider>
       </ToastProvider>
-      </LanguageProvider>
     </ThemeProvider>
   );
 }

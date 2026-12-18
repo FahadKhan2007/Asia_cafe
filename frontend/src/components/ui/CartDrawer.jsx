@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X, ShoppingBag, Plus, Minus, Trash2, ArrowRight } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { useLanguage } from '../../context/LanguageContext';
 import { formatPKR } from '../../utils/currency';
 
 const CartDrawer = () => {
@@ -20,7 +19,6 @@ const CartDrawer = () => {
     freeDeliveryProgress,
     settings
   } = useCart();
-  const { t } = useLanguage();
   const navigate = useNavigate();
 
   return (
@@ -78,7 +76,7 @@ const CartDrawer = () => {
               {cartItems.length === 0 ? (
                 <div className="text-center py-16 space-y-3">
                   <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto" />
-                  <p className="font-bold text-sm">{t('cartEmpty')}</p>
+                  <p className="font-bold text-sm">Your Cart is Empty</p>
                   <button
                     onClick={() => {
                       setCartDrawerOpen(false);
@@ -86,7 +84,7 @@ const CartDrawer = () => {
                     }}
                     className="bg-[#DC2626] text-white px-5 py-2.5 rounded-xl text-xs font-bold"
                   >
-                    {t('exploreMenu')}
+                    Explore Menu
                   </button>
                 </div>
               ) : (
@@ -173,7 +171,7 @@ const CartDrawer = () => {
                     }}
                     className="bg-[#DC2626] hover:bg-[#B91C1C] text-white py-3 rounded-xl text-xs font-black flex items-center justify-center gap-1"
                   >
-                    {t('checkout')} <ArrowRight className="w-3.5 h-3.5" />
+                    Proceed to Checkout <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

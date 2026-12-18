@@ -61,7 +61,6 @@ vi.mock('../api/api', () => ({
 }));
 
 import { ThemeProvider } from '../context/ThemeContext';
-import { LanguageProvider } from '../context/LanguageContext';
 import { ToastProvider } from '../context/ToastContext';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
@@ -79,8 +78,7 @@ import Navbar from '../components/layout/Navbar';
 const Providers = ({ children, initialEntries = ['/'] }) => (
   <MemoryRouter initialEntries={initialEntries}>
     <ThemeProvider>
-      <LanguageProvider>
-        <ToastProvider>
+      <ToastProvider>
           <AuthProvider>
             <CartProvider>
               <WishlistProvider>
@@ -89,7 +87,6 @@ const Providers = ({ children, initialEntries = ['/'] }) => (
             </CartProvider>
           </AuthProvider>
         </ToastProvider>
-      </LanguageProvider>
     </ThemeProvider>
   </MemoryRouter>
 );

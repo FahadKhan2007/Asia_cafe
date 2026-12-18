@@ -4,7 +4,6 @@ import { Heart, Star, Plus, Check, SlidersHorizontal, Sparkles, Clock, Scale } f
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
-import { useLanguage } from '../../context/LanguageContext';
 import { formatPKR } from '../../utils/currency';
 import FoodCustomizerModal from './FoodCustomizerModal';
 
@@ -14,7 +13,6 @@ const FoodCard = ({ product }) => {
   const { toggleFavorite, isFavorite } = useWishlist();
   const { addToCart, compareItems = [], toggleCompareItem } = useCart();
   const { toast } = useToast();
-  const { t } = useLanguage();
 
   if (!product) return null;
 
@@ -177,11 +175,11 @@ const FoodCard = ({ product }) => {
               >
                 {justAdded ? (
                   <>
-                    <Check className="w-4 h-4" /> {t('added')}
+                    <Check className="w-4 h-4" /> Added
                   </>
                 ) : (
                   <>
-                    <Plus className="w-4 h-4" /> {t('addToCart')}
+                    <Plus className="w-4 h-4" /> Add to Cart
                   </>
                 )}
               </button>
