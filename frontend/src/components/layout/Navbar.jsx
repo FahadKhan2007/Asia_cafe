@@ -117,27 +117,31 @@ const Navbar = () => {
           : 'bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 py-3.5'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-3">
+      <div className="w-full max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 group shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#F59E0B] p-0.5 shadow-md shadow-[#DC2626]/20 group-hover:scale-105 transition-transform">
+          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#DC2626] to-[#F59E0B] p-0.5 shadow-md shadow-[#DC2626]/20 group-hover:scale-105 transition-transform">
               <div className="w-full h-full bg-white dark:bg-[#0F172A] rounded-[10px] flex items-center justify-center">
-                <Utensils className="w-5 h-5 text-[#DC2626]" />
+                <Utensils className="w-4 h-4 sm:w-5 sm:h-5 text-[#DC2626]" />
               </div>
             </div>
             <div className="flex flex-col">
-              <span className="font-heading font-black text-xl sm:text-2xl tracking-tight text-[#0F172A] dark:text-white leading-none">
+              <span className="font-heading font-black text-lg sm:text-xl xl:text-2xl tracking-tight text-[#0F172A] dark:text-white leading-none whitespace-nowrap">
                 ASIA <span className="text-[#DC2626]">CAFE</span>
               </span>
-              <span className="text-[9px] font-bold tracking-[0.18em] text-[#F59E0B] uppercase mt-0.5">
+              <span className="hidden sm:block text-[9px] font-bold tracking-[0.18em] text-[#F59E0B] uppercase mt-0.5 whitespace-nowrap">
                 Delivered Fresh
               </span>
             </div>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 bg-slate-100 dark:bg-[#1E293B] px-1.5 xl:px-2 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 relative" ref={megaRef}>
+          <nav
+            aria-label="Main Navigation"
+            className="hidden xl:flex items-center justify-center gap-0.5 2xl:gap-1 bg-slate-100 dark:bg-[#1E293B] px-2 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 relative min-w-0 shrink"
+            ref={megaRef}
+          >
             {navLinks.map((link) =>
               link.hasMega ? (
                 <div
@@ -179,7 +183,7 @@ const Navbar = () => {
                     <ChevronDown className={`w-3.5 h-3.5 transition-transform ${megaMenuOpen ? 'rotate-180' : ''}`} />
                   </button>
                   {megaMenuOpen && (
-                    <div className="absolute left-0 top-full pt-2 w-[560px] z-50">
+                    <div className="absolute left-0 top-full pt-2 w-[min(560px,calc(100vw-2rem))] z-50">
                       <div className="bg-white dark:bg-[#1E293B] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
                         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-2">
                           <span className="text-xs font-black uppercase tracking-wider text-[#0F172A] dark:text-white">
@@ -260,19 +264,19 @@ const Navbar = () => {
                   )}
                 </div>
               ) : (
-                <NavLink
-                  key={link.path}
-                  to={link.path}
-                  className={({ isActive }) =>
-                    `px-2 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold whitespace-nowrap transition-all ${
-                      isActive
-                        ? 'bg-[#DC2626] text-white shadow-sm'
-                        : 'text-slate-700 dark:text-slate-300 hover:text-[#DC2626] dark:hover:text-[#F59E0B]'
-                    }`
-                  }
-                >
-                  {link.name}
-                </NavLink>
+                  <NavLink
+                    key={link.path}
+                    to={link.path}
+                    className={({ isActive }) =>
+                      `px-2.5 2xl:px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                        isActive
+                          ? 'bg-[#DC2626] text-white shadow-sm'
+                          : 'text-slate-700 dark:text-slate-300 hover:text-[#DC2626] dark:hover:text-[#F59E0B]'
+                      }`
+                    }
+                  >
+                    {link.name}
+                  </NavLink>
               )
             )}
           </nav>
@@ -332,7 +336,7 @@ const Navbar = () => {
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-[#1E293B] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden z-50">
+                  <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-[#1E293B] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden z-50">
                     <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700">
                       <span className="font-bold text-sm text-[#0F172A] dark:text-white">
                         Notifications ({unreadCount})
@@ -382,9 +386,9 @@ const Navbar = () => {
               type="button"
               onClick={() => setCartDrawerOpen(true)}
               aria-label="Open Cart Drawer"
-              className="flex items-center gap-2 bg-[#DC2626] hover:bg-[#B91C1C] text-white px-3.5 py-2 rounded-xl font-bold text-xs shadow-md shadow-[#DC2626]/25 transition-all active:scale-95"
+              className="flex items-center gap-1.5 sm:gap-2 bg-[#DC2626] hover:bg-[#B91C1C] text-white px-2.5 sm:px-3.5 py-2 rounded-xl font-bold text-xs shadow-md shadow-[#DC2626]/25 transition-all active:scale-95 shrink-0 whitespace-nowrap"
             >
-              <ShoppingBag className="w-4 h-4" />
+              <ShoppingBag className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">{subtotal > 0 ? formatPKR(subtotal) : 'Cart'}</span>
               <span className="bg-[#F59E0B] text-[#0F172A] font-black px-1.5 py-0.5 rounded-md text-[10px]">
                 {totalCartCount}
@@ -407,7 +411,7 @@ const Navbar = () => {
                 </button>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#1E293B] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50">
+                  <div className="absolute right-0 mt-2 w-60 max-w-[calc(100vw-2rem)] bg-white dark:bg-[#1E293B] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50">
                     <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-700">
                       <p className="text-xs font-bold text-[#0F172A] dark:text-white truncate">{user.name}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
@@ -497,19 +501,19 @@ const Navbar = () => {
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-[#0F172A] hover:bg-[#DC2626] dark:bg-white dark:hover:bg-[#F59E0B] text-white dark:text-[#0F172A] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-colors"
+                className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-[#0F172A] hover:bg-[#DC2626] dark:bg-white dark:hover:bg-[#F59E0B] text-white dark:text-[#0F172A] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-colors"
               >
                 <LogIn className="w-3.5 h-3.5 shrink-0" />
                 <span>Sign In</span>
               </Link>
             )}
 
-            {/* Mobile Hamburger */}
+            {/* Mobile & Tablet Hamburger */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle Menu"
-              className="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-[#1E293B] text-[#0F172A] dark:text-white"
+              className="xl:hidden p-2 rounded-xl bg-slate-100 dark:bg-[#1E293B] text-[#0F172A] dark:text-white shrink-0"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <MenuIcon className="w-5 h-5" />}
             </button>
@@ -536,9 +540,9 @@ const Navbar = () => {
           </form>
         )}
 
-        {/* Mobile Drawer */}
+        {/* Mobile & Tablet Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-1.5 pb-2">
+          <div className="xl:hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-1.5 pb-2">
             {navLinks.map((link) => (
               <NavLink
                 key={link.path}
