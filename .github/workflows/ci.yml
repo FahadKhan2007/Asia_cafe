@@ -26,6 +26,9 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
+      - name: Seed database catalog & verify seeder
+        working-directory: backend
+        run: npm run seed
       - name: Run Node.js test runner & Supertest suite
         working-directory: backend
         run: npm test

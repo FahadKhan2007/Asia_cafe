@@ -25,7 +25,7 @@ const httpServer = http.createServer(app);
 // Build strict CORS allowlist (never '*' with credentials)
 const configuredOrigins = (process.env.FRONTEND_URL || '')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
 const defaultDevOrigins = [

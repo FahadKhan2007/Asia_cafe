@@ -879,7 +879,10 @@ exports.forgotPassword = async (req, res, next) => {
 
     await user.save({ validateBeforeSave: false });
 
-    const frontendUrl = process.env.FRONTEND_URL || req.headers.origin || 'http://localhost:5173';
+    const frontendUrl = (process.env.FRONTEND_URL || req.headers.origin || 'http://localhost:5173')
+      .split(',')[0]
+      .trim()
+      .replace(/\/$/, '');
     const resetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
     const message = `You are receiving this email because a password reset was requested for your ASIA CAFE account.\n\nPlease proceed to this link within 15 minutes to reset your password:\n\n${resetUrl}\n\nIf you did not request this, please ignore this email.`;

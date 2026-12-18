@@ -10,6 +10,7 @@ const app = require('../server');
 const { toPaisa, fromPaisa, calcPercentPaisa, formatPKR } = require('../utils/money');
 const User = require('../models/User');
 const Order = require('../models/Order');
+const { ensureCatalogSeeded } = require('../seeder');
 
 describe('Money Utilities (Integer Paisa Math)', () => {
   it('converts PKR rupees to paisa without floating-point drift', () => {
@@ -29,6 +30,7 @@ describe('ASIA CAFE Express 5 API Integration Suite', () => {
   before(async () => {
     const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/asia_cafe';
     await mongoose.connect(uri);
+    await ensureCatalogSeeded();
   });
 
   after(async () => {

@@ -30,379 +30,240 @@ const toPKR = (usdVal) => {
 dotenv.config();
 
 const connectDB = async () => {
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
   try {
     const conn = await mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/asia_cafe');
     console.log(`MongoDB Connected for Seeding: ${conn.connection.host}`);
+    return conn;
   } catch (error) {
     console.error(`Error: ${error.message}`);
-    process.exit(1);
+    if (require.main === module) process.exit(1);
+    throw error;
   }
 };
 
-const seedData = async () => {
-  try {
-    await connectDB();
+const DEFAULT_SETTING = {
+  restaurantName: 'ASIA CAFE',
+  tagline: 'Delicious Food, Delivered Fresh!',
+  phone: '+92 300 5551234',
+  email: 'contact@asiacafe.pk',
+  whatsapp: '+923005551234',
+  address: '124 MM Alam Road, Gulberg III, Lahore',
+  city: 'Lahore',
+  deliveryCharge: 150,
+  minimumOrderAmount: 500,
+  freeDeliveryThreshold: 2500,
+  taxPercentage: 15,
+  isAcceptingOrders: true,
+  openingHours: {
+    monday: '11:00 AM - 12:00 AM',
+    tuesday: '11:00 AM - 12:00 AM',
+    wednesday: '11:00 AM - 12:00 AM',
+    thursday: '11:00 AM - 12:00 AM',
+    friday: '11:00 AM - 02:00 AM',
+    saturday: '11:00 AM - 02:00 AM',
+    sunday: '12:00 PM - 12:00 AM'
+  },
+  announcement:
+    '🔥 Flash Deal: Use code WELCOME50 for 50% OFF (up to Rs. 1,000)! Free delivery on orders above Rs. 2,500!',
+  currency: 'Rs.',
+  currencyCode: 'PKR',
+  enableOnlinePayment: false,
+  activePaymentProvider: 'none',
+  loyaltyEnabled: true,
+  loyaltyPointsPer100Rs: 5,
+  loyaltyPointValueRs: 1,
+  deliveryZones: [
+    { name: 'Gulberg & Liberty', area: 'Gulberg I, II, III', postalCodes: ['54660', '54600'], fee: 120, minOrder: 500, estimatedTime: '20-30 mins', isActive: true },
+    { name: 'DHA Phases 1-6', area: 'Defence Housing Authority', postalCodes: ['54792', '54810'], fee: 180, minOrder: 800, estimatedTime: '30-45 mins', isActive: true },
+    { name: 'Model Town & Garden Town', area: 'Model Town / Garden Town', postalCodes: ['54700'], fee: 150, minOrder: 600, estimatedTime: '25-35 mins', isActive: true },
+    { name: 'Johar Town & Bahria', area: 'Johar Town / Bahria Town', postalCodes: ['54782'], fee: 220, minOrder: 1000, estimatedTime: '35-50 mins', isActive: true },
+    { name: 'Pickup at Restaurant', area: 'Branch Counter Pickup', postalCodes: ['00000'], fee: 0, minOrder: 0, estimatedTime: '15-20 mins', isActive: true }
+  ]
+};
 
-    console.log('Clearing existing database collections...');
-    await Promise.all([
-      User.deleteMany(),
-      Category.deleteMany(),
-      Product.deleteMany(),
-      Order.deleteMany(),
-      Review.deleteMany(),
-      Coupon.deleteMany(),
-      Setting.deleteMany(),
-      Inventory.deleteMany(),
-      Staff.deleteMany(),
-      Delivery.deleteMany(),
-      Reservation.deleteMany(),
-      Notification.deleteMany(),
-      LoyaltyTransaction.deleteMany(),
-      Payment.deleteMany(),
-      ContactMessage.deleteMany(),
-      Subscriber.deleteMany()
-    ]);
+const BASE_INVENTORIES = [
+  { name: 'Artisan Brioche Buns', sku: 'INV-BUN-01', category: 'Bakery', unit: 'pcs', quantity: 450, minStock: 60, purchaseCost: 45 },
+  { name: 'Flame-Grilled Beef Patties', sku: 'INV-BEF-01', category: 'Proteins', unit: 'pcs', quantity: 380, minStock: 50, purchaseCost: 190 },
+  { name: 'Crispy Zinger Chicken Fillets', sku: 'INV-CHK-01', category: 'Proteins', unit: 'pcs', quantity: 520, minStock: 75, purchaseCost: 155 },
+  { name: 'Hand-Stretched Pizza Dough', sku: 'INV-DGH-01', category: 'Bakery', unit: 'pcs', quantity: 260, minStock: 40, purchaseCost: 110 },
+  { name: 'Premium Mozzarella Blend', sku: 'INV-CHZ-01', category: 'Dairy', unit: 'packs', quantity: 140, minStock: 25, purchaseCost: 950 },
+  { name: 'Aged Cheddar Slices', sku: 'INV-CHZ-02', category: 'Dairy', unit: 'pcs', quantity: 600, minStock: 80, purchaseCost: 35 },
+  { name: 'Straight-Cut Potato Fries', sku: 'INV-FRY-01', category: 'Produce', unit: 'packs', quantity: 210, minStock: 35, purchaseCost: 480 },
+  { name: 'Super Kernel Basmati Rice', sku: 'INV-RIC-01', category: 'Produce', unit: 'kg', quantity: 120, minStock: 20, purchaseCost: 380 },
+  { name: 'Shawarma Khubz Wraps', sku: 'INV-WRP-01', category: 'Bakery', unit: 'pcs', quantity: 300, minStock: 50, purchaseCost: 40 },
+  { name: 'Smoked Garlic & BBQ Glaze', sku: 'INV-SAU-01', category: 'Sauces & Spices', unit: 'ltr', quantity: 45, minStock: 8, purchaseCost: 650 },
+  { name: 'Arabica Espresso Roast', sku: 'INV-COF-01', category: 'Beverages', unit: 'kg', quantity: 24, minStock: 5, purchaseCost: 4200 },
+  { name: 'Chilled Soda Cans (345ml)', sku: 'INV-DRK-01', category: 'Beverages', unit: 'pcs', quantity: 720, minStock: 100, purchaseCost: 85 }
+];
 
-    console.log('Seeding Enterprise Restaurant Settings (PKR)...');
-    await Setting.create({
-      restaurantName: 'ASIA CAFE',
-      tagline: 'Delicious Food, Delivered Fresh!',
-      phone: '+92 300 5551234',
-      email: 'contact@asiacafe.pk',
-      whatsapp: '+923005551234',
-      address: '124 MM Alam Road, Gulberg III, Lahore',
-      city: 'Lahore',
-      deliveryCharge: 150,
-      minimumOrderAmount: 500,
-      freeDeliveryThreshold: 2500,
-      taxPercentage: 15,
-      isAcceptingOrders: true,
-      openingHours: {
-        monday: '11:00 AM - 12:00 AM',
-        tuesday: '11:00 AM - 12:00 AM',
-        wednesday: '11:00 AM - 12:00 AM',
-        thursday: '11:00 AM - 12:00 AM',
-        friday: '11:00 AM - 02:00 AM',
-        saturday: '11:00 AM - 02:00 AM',
-        sunday: '12:00 PM - 12:00 AM'
-      },
-      announcement:
-        '🔥 Flash Deal: Use code WELCOME50 for 50% OFF (up to Rs. 1,000)! Free delivery on orders above Rs. 2,500!',
-      currency: 'Rs.',
-      currencyCode: 'PKR',
-      enableOnlinePayment: false,
-      activePaymentProvider: 'none',
-      loyaltyEnabled: true,
-      loyaltyPointsPer100Rs: 5,
-      loyaltyPointValueRs: 1,
-      deliveryZones: [
-        { name: 'Gulberg & Liberty', area: 'Gulberg I, II, III', postalCodes: ['54660', '54600'], fee: 120, minOrder: 500, estimatedTime: '20-30 mins', isActive: true },
-        { name: 'DHA Phases 1-6', area: 'Defence Housing Authority', postalCodes: ['54792', '54810'], fee: 180, minOrder: 800, estimatedTime: '30-45 mins', isActive: true },
-        { name: 'Model Town & Garden Town', area: 'Model Town / Garden Town', postalCodes: ['54700'], fee: 150, minOrder: 600, estimatedTime: '25-35 mins', isActive: true },
-        { name: 'Johar Town & Bahria', area: 'Johar Town / Bahria Town', postalCodes: ['54782'], fee: 220, minOrder: 1000, estimatedTime: '35-50 mins', isActive: true },
-        { name: 'Pickup at Restaurant', area: 'Branch Counter Pickup', postalCodes: ['00000'], fee: 0, minOrder: 0, estimatedTime: '15-20 mins', isActive: true }
-      ]
-    });
+const RAW_CATEGORIES = [
+  {
+    name: 'Burgers',
+    slug: 'burgers',
+    description: 'Juicy handcrafted flame-grilled burgers with premium patties & toasted brioche buns.',
+    image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 1
+  },
+  {
+    name: 'Pizza',
+    slug: 'pizza',
+    description: 'Stone-baked artisan pizzas topped with signature marinara, mozzarella and gourmet ingredients.',
+    image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 2
+  },
+  {
+    name: 'Fried Chicken',
+    slug: 'fried-chicken',
+    description: 'Golden, crispy, secret-blend spiced fried chicken that stays tender and juicy inside.',
+    image: 'https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 3
+  },
+  {
+    name: 'Sandwiches',
+    slug: 'sandwiches',
+    description: 'Freshly toasted club sandwiches, subs, and paninis packed with flavorful meats and cheese.',
+    image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 4
+  },
+  {
+    name: 'Shawarma',
+    slug: 'shawarma',
+    description: 'Authentic Middle-Eastern rotisserie carved shawarma wraps loaded with garlic toum & pickles.',
+    image: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 5
+  },
+  {
+    name: 'French Fries',
+    slug: 'french-fries',
+    description: 'Crispy golden potato fries, seasoned wedges, cheesy loaded fries & fiery peri peri.',
+    image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 6
+  },
+  {
+    name: 'Pasta',
+    slug: 'pasta',
+    description: 'Creamy fettuccine alfredo, fiery arrabbiata, and oven-baked lasagna.',
+    image: 'https://images.unsplash.com/photo-1645112411341-6c4fd023714a?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 7
+  },
+  {
+    name: 'BBQ',
+    slug: 'bbq',
+    description: 'Smoky slow-cooked ribs, glazed chicken wings, and succulent grilled steaks.',
+    image: 'https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 8
+  },
+  {
+    name: 'Rice and Biryani',
+    slug: 'rice-and-biryani',
+    description: 'Aromatic basmati rice, royal dum biryani, and flavorful wok-tossed fried rice.',
+    image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 9
+  },
+  {
+    name: 'Fast Food Combos',
+    slug: 'fast-food-combos',
+    description: 'Value-packed combo meals pairing your favorite burger or chicken with fries & cold drinks.',
+    image: 'https://images.unsplash.com/photo-1610440042657-612c34d95e9f?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 10
+  },
+  {
+    name: 'Snacks',
+    slug: 'snacks',
+    description: 'Quick bites, mozzarella sticks, onion rings, chicken tenders, and samosas.',
+    image: 'https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 11
+  },
+  {
+    name: 'Desserts',
+    slug: 'desserts',
+    description: 'Warm chocolate lava cake, glazed donuts, velvety cheesecakes, and fudge brownies.',
+    image: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 12
+  },
+  {
+    name: 'Ice Cream',
+    slug: 'ice-cream',
+    description: 'Rich artisanal gelato, waffle sundaes, loaded milkshakes, and soft-serve swirls.',
+    image: 'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 13
+  },
+  {
+    name: 'Cold Drinks',
+    slug: 'cold-drinks',
+    description: 'Chilled sodas, lemon mint coolers, iced teas, and sparkling refreshments.',
+    image: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 14
+  },
+  {
+    name: 'Fresh Juices',
+    slug: 'fresh-juices',
+    description: '100% pure cold-pressed natural fruit juices, smoothies, and detox blends.',
+    image: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 15
+  },
+  {
+    name: 'Coffee and Tea',
+    slug: 'coffee-and-tea',
+    description: 'Espresso, cappuccino, iced caramel macchiato, and aromatic spiced masala chai.',
+    image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&auto=format&fit=crop&q=80',
+    displayOrder: 16
+  }
+];
 
-    console.log('Seeding Users & Staff Profiles...');
-    const adminUser = await User.create({
-      name: 'Bilal Ahmed (GM)',
-      email: 'admin@asiacafe.com',
-      password: 'Admin@123',
-      role: 'super_admin',
-      phone: '+92 300 0001122',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
-      addresses: [
-        {
-          label: 'HQ Flagship Branch',
-          address: '124 MM Alam Road, Gulberg III',
-          city: 'Lahore',
-          area: 'Gulberg & Liberty',
-          postalCode: '54660',
-          phone: '+92 300 0001122',
-          isDefault: true
-        }
-      ]
-    });
+const burgerCustomizations = {
+  sizes: [
+    { name: 'Single Patty', extraPrice: 0 },
+    { name: 'Double Patty', extraPrice: 3.5 },
+    { name: 'Triple Monster Patty', extraPrice: 6.0 }
+  ],
+  addOns: [
+    { name: 'Extra Cheddar Cheese Slice', price: 1.25 },
+    { name: 'Crispy Turkey Bacon Strips', price: 1.75 },
+    { name: 'Smoked BBQ Aioli Sauce', price: 0.75 },
+    { name: 'Grilled Caramelized Onions', price: 0.95 },
+    { name: 'Spicy Jalapeños', price: 0.85 }
+  ],
+  removableIngredients: [
+    'No Pickles',
+    'No Raw Onions',
+    'No Tomatoes',
+    'No Mayo',
+    'No Mustard'
+  ]
+};
 
-    const kitchenUser = await User.create({
-      name: 'Chef Tariq Mehmood',
-      email: 'kitchen@asiacafe.com',
-      password: 'Kitchen@123',
-      role: 'kitchen_staff',
-      phone: '+92 301 2223344'
-    });
+const pizzaCustomizations = {
+  sizes: [
+    { name: 'Small 9"', extraPrice: 0 },
+    { name: 'Medium 12"', extraPrice: 4.5 },
+    { name: 'Large 14"', extraPrice: 8.0 }
+  ],
+  addOns: [
+    { name: 'Stuffed Cheesy Crust', price: 2.99 },
+    { name: 'Extra Mozzarella Layer', price: 2.0 },
+    { name: 'Black Olives & Mushrooms', price: 1.5 },
+    { name: 'Spicy Pepperoni Slices', price: 2.25 }
+  ],
+  removableIngredients: ['No Bell Peppers', 'No Oregano Flakes', 'No Onions']
+};
 
-    const riderUser = await User.create({
-      name: 'Usman Ali (Rider)',
-      email: 'rider@asiacafe.com',
-      password: 'Rider@123',
-      role: 'delivery_staff',
-      phone: '+92 321 4445566'
-    });
+const drinkCustomizations = {
+  sizes: [
+    { name: 'Regular 350ml', extraPrice: 0 },
+    { name: 'Large 500ml', extraPrice: 1.25 }
+  ],
+  addOns: [
+    { name: 'Extra Ice Cubes', price: 0 },
+    { name: 'Fresh Mint Leaves', price: 0.5 },
+    { name: 'Lemon Slice', price: 0.5 }
+  ],
+  removableIngredients: ['No Ice', 'Less Sugar']
+};
 
-    const customerUser = await User.create({
-      name: 'Zainab Khan',
-      email: 'customer@asiacafe.com',
-      password: 'Customer@123',
-      role: 'customer',
-      phone: '+92 333 9876543',
-      loyaltyPoints: 450,
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
-      addresses: [
-        {
-          label: 'Home',
-          address: 'House 48-B, Block K, Gulberg II',
-          city: 'Lahore',
-          area: 'Gulberg & Liberty',
-          postalCode: '54660',
-          phone: '+92 333 9876543',
-          isDefault: true
-        },
-        {
-          label: 'Office',
-          address: 'Suite 902, Arfa Software Technology Park',
-          city: 'Lahore',
-          area: 'Model Town & Garden Town',
-          postalCode: '54700',
-          phone: '+92 333 9876543',
-          isDefault: false
-        }
-      ]
-    });
-
-    const [adminStaff, kitchenStaff, riderStaff] = await Staff.create([
-      {
-        user: adminUser._id,
-        employeeCode: 'STF-1001',
-        role: 'super_admin',
-        department: 'Management',
-        phone: adminUser.phone,
-        shift: 'Full Day',
-        status: 'active',
-        isAvailable: true
-      },
-      {
-        user: kitchenUser._id,
-        employeeCode: 'STF-2001',
-        role: 'kitchen_staff',
-        department: 'Kitchen',
-        phone: kitchenUser.phone,
-        shift: 'Morning',
-        status: 'active',
-        isAvailable: true
-      },
-      {
-        user: riderUser._id,
-        employeeCode: 'STF-3001',
-        role: 'delivery_staff',
-        department: 'Delivery',
-        phone: riderUser.phone,
-        vehicleType: 'Honda CG 125',
-        vehicleNumber: 'LEC-9042',
-        shift: 'Evening',
-        status: 'active',
-        isAvailable: true
-      }
-    ]);
-
-    console.log('Seeding Restaurant Inventory Ingredients...');
-    const inventoryDocs = await Inventory.create([
-      { name: 'Artisan Brioche Buns', sku: 'INV-BUN-01', category: 'Bakery', unit: 'pcs', quantity: 450, minStock: 60, purchaseCost: 45 },
-      { name: 'Flame-Grilled Beef Patties', sku: 'INV-BEF-01', category: 'Proteins', unit: 'pcs', quantity: 380, minStock: 50, purchaseCost: 190 },
-      { name: 'Crispy Zinger Chicken Fillets', sku: 'INV-CHK-01', category: 'Proteins', unit: 'pcs', quantity: 520, minStock: 75, purchaseCost: 155 },
-      { name: 'Hand-Stretched Pizza Dough', sku: 'INV-DGH-01', category: 'Bakery', unit: 'pcs', quantity: 260, minStock: 40, purchaseCost: 110 },
-      { name: 'Premium Mozzarella Blend', sku: 'INV-CHZ-01', category: 'Dairy', unit: 'packs', quantity: 140, minStock: 25, purchaseCost: 950 },
-      { name: 'Aged Cheddar Slices', sku: 'INV-CHZ-02', category: 'Dairy', unit: 'pcs', quantity: 600, minStock: 80, purchaseCost: 35 },
-      { name: 'Straight-Cut Potato Fries', sku: 'INV-FRY-01', category: 'Produce', unit: 'packs', quantity: 210, minStock: 35, purchaseCost: 480 },
-      { name: 'Super Kernel Basmati Rice', sku: 'INV-RIC-01', category: 'Produce', unit: 'kg', quantity: 120, minStock: 20, purchaseCost: 380 },
-      { name: 'Shawarma Khubz Wraps', sku: 'INV-WRP-01', category: 'Bakery', unit: 'pcs', quantity: 300, minStock: 50, purchaseCost: 40 },
-      { name: 'Smoked Garlic & BBQ Glaze', sku: 'INV-SAU-01', category: 'Sauces & Spices', unit: 'ltr', quantity: 45, minStock: 8, purchaseCost: 650 },
-      { name: 'Arabica Espresso Roast', sku: 'INV-COF-01', category: 'Beverages', unit: 'kg', quantity: 24, minStock: 5, purchaseCost: 4200 },
-      { name: 'Chilled Soda Cans (345ml)', sku: 'INV-DRK-01', category: 'Beverages', unit: 'pcs', quantity: 720, minStock: 100, purchaseCost: 85 }
-    ]);
-
-    const invMap = Object.fromEntries(inventoryDocs.map((i) => [i.sku, i._id]));
-
-    console.log('Seeding Categories...');
-    const rawCategories = [
-      {
-        name: 'Burgers',
-        slug: 'burgers',
-        description: 'Juicy handcrafted flame-grilled burgers with premium patties & toasted brioche buns.',
-        image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 1
-      },
-      {
-        name: 'Pizza',
-        slug: 'pizza',
-        description: 'Stone-baked artisan pizzas topped with signature marinara, mozzarella and gourmet ingredients.',
-        image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 2
-      },
-      {
-        name: 'Fried Chicken',
-        slug: 'fried-chicken',
-        description: 'Golden, crispy, secret-blend spiced fried chicken that stays tender and juicy inside.',
-        image: 'https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 3
-      },
-      {
-        name: 'Sandwiches',
-        slug: 'sandwiches',
-        description: 'Freshly toasted club sandwiches, subs, and paninis packed with flavorful meats and cheese.',
-        image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 4
-      },
-      {
-        name: 'Shawarma',
-        slug: 'shawarma',
-        description: 'Authentic Middle-Eastern rotisserie carved shawarma wraps loaded with garlic toum & pickles.',
-        image: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 5
-      },
-      {
-        name: 'French Fries',
-        slug: 'french-fries',
-        description: 'Crispy golden potato fries, seasoned wedges, cheesy loaded fries & fiery peri peri.',
-        image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 6
-      },
-      {
-        name: 'Pasta',
-        slug: 'pasta',
-        description: 'Creamy fettuccine alfredo, fiery arrabbiata, and oven-baked lasagna.',
-        image: 'https://images.unsplash.com/photo-1645112411341-6c4fd023714a?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 7
-      },
-      {
-        name: 'BBQ',
-        slug: 'bbq',
-        description: 'Smoky slow-cooked ribs, glazed chicken wings, and succulent grilled steaks.',
-        image: 'https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 8
-      },
-      {
-        name: 'Rice and Biryani',
-        slug: 'rice-and-biryani',
-        description: 'Aromatic basmati rice, royal dum biryani, and flavorful wok-tossed fried rice.',
-        image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 9
-      },
-      {
-        name: 'Fast Food Combos',
-        slug: 'fast-food-combos',
-        description: 'Value-packed combo meals pairing your favorite burger or chicken with fries & cold drinks.',
-        image: 'https://images.unsplash.com/photo-1610440042657-612c34d95e9f?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 10
-      },
-      {
-        name: 'Snacks',
-        slug: 'snacks',
-        description: 'Quick bites, mozzarella sticks, onion rings, chicken tenders, and samosas.',
-        image: 'https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 11
-      },
-      {
-        name: 'Desserts',
-        slug: 'desserts',
-        description: 'Warm chocolate lava cake, glazed donuts, velvety cheesecakes, and fudge brownies.',
-        image: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 12
-      },
-      {
-        name: 'Ice Cream',
-        slug: 'ice-cream',
-        description: 'Rich artisanal gelato, waffle sundaes, loaded milkshakes, and soft-serve swirls.',
-        image: 'https://images.unsplash.com/photo-1501443762994-82bd5dace89a?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 13
-      },
-      {
-        name: 'Cold Drinks',
-        slug: 'cold-drinks',
-        description: 'Chilled sodas, lemon mint coolers, iced teas, and sparkling refreshments.',
-        image: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 14
-      },
-      {
-        name: 'Fresh Juices',
-        slug: 'fresh-juices',
-        description: '100% pure cold-pressed natural fruit juices, smoothies, and detox blends.',
-        image: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 15
-      },
-      {
-        name: 'Coffee and Tea',
-        slug: 'coffee-and-tea',
-        description: 'Espresso, cappuccino, iced caramel macchiato, and aromatic spiced masala chai.',
-        image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=600&auto=format&fit=crop&q=80',
-        displayOrder: 16
-      }
-    ];
-
-    const categoryDocs = await Category.insertMany(
-      rawCategories.map((c) => ({
-        ...c,
-        image: CATEGORY_IMAGE_MAP[c.slug] || c.image
-      }))
-    );
-    const catMap = {};
-    categoryDocs.forEach((cat) => {
-      catMap[cat.slug] = cat._id;
-    });
-
-    console.log('Seeding Products...');
-    const burgerCustomizations = {
-      sizes: [
-        { name: 'Single Patty', extraPrice: 0 },
-        { name: 'Double Patty', extraPrice: 3.5 },
-        { name: 'Triple Monster Patty', extraPrice: 6.0 }
-      ],
-      addOns: [
-        { name: 'Extra Cheddar Cheese Slice', price: 1.25 },
-        { name: 'Crispy Turkey Bacon Strips', price: 1.75 },
-        { name: 'Smoked BBQ Aioli Sauce', price: 0.75 },
-        { name: 'Grilled Caramelized Onions', price: 0.95 },
-        { name: 'Spicy Jalapeños', price: 0.85 }
-      ],
-      removableIngredients: [
-        'No Pickles',
-        'No Raw Onions',
-        'No Tomatoes',
-        'No Mayo',
-        'No Mustard'
-      ]
-    };
-
-    const pizzaCustomizations = {
-      sizes: [
-        { name: 'Small 9"', extraPrice: 0 },
-        { name: 'Medium 12"', extraPrice: 4.5 },
-        { name: 'Large 14"', extraPrice: 8.0 }
-      ],
-      addOns: [
-        { name: 'Stuffed Cheesy Crust', price: 2.99 },
-        { name: 'Extra Mozzarella Layer', price: 2.0 },
-        { name: 'Black Olives & Mushrooms', price: 1.5 },
-        { name: 'Spicy Pepperoni Slices', price: 2.25 }
-      ],
-      removableIngredients: ['No Bell Peppers', 'No Oregano Flakes', 'No Onions']
-    };
-
-    const drinkCustomizations = {
-      sizes: [
-        { name: 'Regular 350ml', extraPrice: 0 },
-        { name: 'Large 500ml', extraPrice: 1.25 }
-      ],
-      addOns: [
-        { name: 'Extra Ice Cubes', price: 0 },
-        { name: 'Fresh Mint Leaves', price: 0.5 },
-        { name: 'Lemon Slice', price: 0.5 }
-      ],
-      removableIngredients: ['No Ice', 'Less Sugar']
-    };
-
-    const products = [
+const buildCatalogProducts = (catMap, categoryDocs, invMap) => {
+  const products = [
       // 1. BURGERS
       {
         name: 'The Asia Royal Grand Burger',
@@ -1057,69 +918,277 @@ const seedData = async () => {
       'coffee-and-tea': [{ inventoryItem: invMap['INV-COF-01'], quantityRequired: 0.03 }]
     };
 
-    const allSeedProducts = rawAllProducts.map((item, idx) => {
-      const catSlug = idToSlug[item.category?.toString()] || 'menu';
-      catCounters[catSlug] = (catCounters[catSlug] || 0) + 1;
-      const prefix = catSlug.replace(/[^a-z]/g, '').slice(0, 3).toUpperCase().padEnd(3, 'X');
-      const sku = `AC-${String(idx + 1).padStart(3, '0')}-${prefix}`;
+  return rawAllProducts.map((item, idx) => {
+    const catSlug = idToSlug[item.category?.toString()] || 'menu';
+    catCounters[catSlug] = (catCounters[catSlug] || 0) + 1;
+    const prefix = catSlug.replace(/[^a-z]/g, '').slice(0, 3).toUpperCase().padEnd(3, 'X');
+    const sku = `AC-${String(idx + 1).padStart(3, '0')}-${prefix}`;
 
-      const pricePKR = toPKR(item.price);
-      const discountPKR = item.discountPrice > 0 ? Math.min(pricePKR - 50, toPKR(item.discountPrice)) : 0;
+    const pricePKR = toPKR(item.price);
+    const discountPKR = item.discountPrice > 0 ? Math.min(pricePKR - 50, toPKR(item.discountPrice)) : 0;
 
-      const cust = item.customizationOptions || {};
-      const sizes = (cust.sizes || []).map((s) => ({
-        name: s.name,
-        extraPrice: s.extraPrice > 0 ? toPKR(s.extraPrice) : 0
-      }));
-      const addOns = (cust.addOns || []).map((a) => ({
-        name: a.name,
-        price: toPKR(a.price)
-      }));
+    const cust = item.customizationOptions || {};
+    const sizes = (cust.sizes || []).map((s) => ({
+      name: s.name,
+      extraPrice: s.extraPrice > 0 ? toPKR(s.extraPrice) : 0
+    }));
+    const addOns = (cust.addOns || []).map((a) => ({
+      name: a.name,
+      price: toPKR(a.price)
+    }));
 
-      const needsDrinkOption = [
-        'fast-food-combos',
-        'burgers',
-        'pizza',
-        'fried-chicken',
-        'sandwiches',
-        'shawarma',
-        'bbq',
-        'rice-and-biryani'
-      ].includes(catSlug);
+    const needsDrinkOption = [
+      'fast-food-combos',
+      'burgers',
+      'pizza',
+      'fried-chicken',
+      'sandwiches',
+      'shawarma',
+      'bbq',
+      'rice-and-biryani'
+    ].includes(catSlug);
 
-      const textToInspect = `${item.name} ${item.description} ${(item.ingredients || []).join(' ')}`;
-      const isVeg =
-        vegCategorySlugs.has(catSlug) ||
-        (explicitVegRegex.test(textToInspect) && !/\b(chicken|beef|meat|fish|bacon)\b/i.test(item.name)) ||
-        !meatRegex.test(textToInspect);
+    const textToInspect = `${item.name} ${item.description} ${(item.ingredients || []).join(' ')}`;
+    const isVeg =
+      vegCategorySlugs.has(catSlug) ||
+      (explicitVegRegex.test(textToInspect) && !/\b(chicken|beef|meat|fish|bacon)\b/i.test(item.name)) ||
+      !meatRegex.test(textToInspect);
 
-      const cal = item.calories || 420;
-      const nutrition = {
-        calories: cal,
-        protein: isVeg ? `${Math.max(4, Math.round(cal * 0.03))}g` : `${Math.max(18, Math.round(cal * 0.06))}g`,
-        carbs: `${Math.max(15, Math.round(cal * 0.1))}g`,
-        fat: `${Math.max(4, Math.round(cal * 0.04))}g`
-      };
+    const cal = item.calories || 420;
+    const nutrition = {
+      calories: cal,
+      protein: isVeg ? `${Math.max(4, Math.round(cal * 0.03))}g` : `${Math.max(18, Math.round(cal * 0.06))}g`,
+      carbs: `${Math.max(15, Math.round(cal * 0.1))}g`,
+      fat: `${Math.max(4, Math.round(cal * 0.04))}g`
+    };
 
-      return {
-        ...item,
-        image: PRODUCT_IMAGE_MAP[item.slug] || item.image,
-        sku,
-        price: pricePKR,
-        discountPrice: discountPKR > 0 ? discountPKR : 0,
-        stockQuantity: 45 + ((idx * 17) % 110),
-        isVeg,
-        isNewArrival: catCounters[catSlug] >= 8 || idx % 9 === 0,
-        nutrition,
-        customizationOptions: {
-          sizes: sizes.length > 0 ? sizes : [{ name: 'Regular', extraPrice: 0 }],
-          addOns,
-          drinkOptions: cust.drinkOptions?.length ? cust.drinkOptions : needsDrinkOption ? comboDrinkChoices : [],
-          removableIngredients: cust.removableIngredients || []
-        },
-        inventoryRecipe: (categoryRecipeMap[catSlug] || []).filter((r) => Boolean(r.inventoryItem))
-      };
+    return {
+      ...item,
+      image: PRODUCT_IMAGE_MAP[item.slug] || item.image,
+      sku,
+      price: pricePKR,
+      discountPrice: discountPKR > 0 ? discountPKR : 0,
+      stockQuantity: 45 + ((idx * 17) % 110),
+      isVeg,
+      isNewArrival: catCounters[catSlug] >= 8 || idx % 9 === 0,
+      nutrition,
+      customizationOptions: {
+        sizes: sizes.length > 0 ? sizes : [{ name: 'Regular', extraPrice: 0 }],
+        addOns,
+        drinkOptions: cust.drinkOptions?.length ? cust.drinkOptions : needsDrinkOption ? comboDrinkChoices : [],
+        removableIngredients: cust.removableIngredients || []
+      },
+      inventoryRecipe: (categoryRecipeMap[catSlug] || []).filter((r) => Boolean(r.inventoryItem))
+    };
+  });
+};
+
+const ensureCatalogSeeded = async () => {
+  await connectDB();
+
+  const [catCount, prodCount] = await Promise.all([
+    Category.countDocuments({ isActive: true }),
+    Product.countDocuments()
+  ]);
+
+  if (catCount >= 16 && prodCount >= 160) {
+    return { seeded: false, categoriesCount: catCount, productsCount: prodCount };
+  }
+
+  const existingSetting = await Setting.findOne({ tenantId: null });
+  if (!existingSetting) {
+    await Setting.create(DEFAULT_SETTING);
+  }
+
+  const invMap = {};
+  for (const invItem of BASE_INVENTORIES) {
+    const doc = await Inventory.findOneAndUpdate(
+      { sku: invItem.sku },
+      { $setOnInsert: invItem },
+      { upsert: true, new: true }
+    );
+    invMap[doc.sku] = doc._id;
+  }
+
+  const categoryDocs = [];
+  for (const rawCat of RAW_CATEGORIES) {
+    const doc = await Category.findOneAndUpdate(
+      { slug: rawCat.slug },
+      {
+        $setOnInsert: {
+          ...rawCat,
+          image: CATEGORY_IMAGE_MAP[rawCat.slug] || rawCat.image,
+          isActive: true
+        }
+      },
+      { upsert: true, new: true }
+    );
+    categoryDocs.push(doc);
+  }
+  const catMap = Object.fromEntries(categoryDocs.map((c) => [c.slug, c._id]));
+
+  const allSeedProducts = buildCatalogProducts(catMap, categoryDocs, invMap);
+  const existingProducts = await Product.find({}, 'slug sku').lean();
+  const existingSlugs = new Set(existingProducts.map((p) => p.slug));
+  const existingSkus = new Set(existingProducts.map((p) => p.sku));
+  const missingProducts = allSeedProducts.filter(
+    (p) => !existingSlugs.has(p.slug) && !existingSkus.has(p.sku)
+  );
+  if (missingProducts.length > 0) {
+    await Product.insertMany(missingProducts, { ordered: false });
+  }
+
+  return {
+    seeded: true,
+    categoriesCount: await Category.countDocuments({ isActive: true }),
+    productsCount: await Product.countDocuments()
+  };
+};
+
+const seedData = async () => {
+  try {
+    await connectDB();
+
+    console.log('Clearing existing database collections...');
+    await Promise.all([
+      User.deleteMany(),
+      Category.deleteMany(),
+      Product.deleteMany(),
+      Order.deleteMany(),
+      Review.deleteMany(),
+      Coupon.deleteMany(),
+      Setting.deleteMany(),
+      Inventory.deleteMany(),
+      Staff.deleteMany(),
+      Delivery.deleteMany(),
+      Reservation.deleteMany(),
+      Notification.deleteMany(),
+      LoyaltyTransaction.deleteMany(),
+      Payment.deleteMany(),
+      ContactMessage.deleteMany(),
+      Subscriber.deleteMany()
+    ]);
+
+    console.log('Seeding Enterprise Restaurant Settings (PKR)...');
+    await Setting.create(DEFAULT_SETTING);
+
+    console.log('Seeding Users & Staff Profiles...');
+    const adminUser = await User.create({
+      name: 'Bilal Ahmed (GM)',
+      email: 'admin@asiacafe.com',
+      password: 'Admin@123',
+      role: 'super_admin',
+      phone: '+92 300 0001122',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
+      addresses: [
+        {
+          label: 'HQ Flagship Branch',
+          address: '124 MM Alam Road, Gulberg III',
+          city: 'Lahore',
+          area: 'Gulberg & Liberty',
+          postalCode: '54660',
+          phone: '+92 300 0001122',
+          isDefault: true
+        }
+      ]
     });
+
+    const kitchenUser = await User.create({
+      name: 'Chef Tariq Mehmood',
+      email: 'kitchen@asiacafe.com',
+      password: 'Kitchen@123',
+      role: 'kitchen_staff',
+      phone: '+92 301 2223344'
+    });
+
+    const riderUser = await User.create({
+      name: 'Usman Ali (Rider)',
+      email: 'rider@asiacafe.com',
+      password: 'Rider@123',
+      role: 'delivery_staff',
+      phone: '+92 321 4445566'
+    });
+
+    const customerUser = await User.create({
+      name: 'Zainab Khan',
+      email: 'customer@asiacafe.com',
+      password: 'Customer@123',
+      role: 'customer',
+      phone: '+92 333 9876543',
+      loyaltyPoints: 450,
+      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+      addresses: [
+        {
+          label: 'Home',
+          address: 'House 48-B, Block K, Gulberg II',
+          city: 'Lahore',
+          area: 'Gulberg & Liberty',
+          postalCode: '54660',
+          phone: '+92 333 9876543',
+          isDefault: true
+        },
+        {
+          label: 'Office',
+          address: 'Suite 902, Arfa Software Technology Park',
+          city: 'Lahore',
+          area: 'Model Town & Garden Town',
+          postalCode: '54700',
+          phone: '+92 333 9876543',
+          isDefault: false
+        }
+      ]
+    });
+
+    const [, , riderStaff] = await Staff.create([
+      {
+        user: adminUser._id,
+        employeeCode: 'STF-1001',
+        role: 'super_admin',
+        department: 'Management',
+        phone: adminUser.phone,
+        shift: 'Full Day',
+        status: 'active',
+        isAvailable: true
+      },
+      {
+        user: kitchenUser._id,
+        employeeCode: 'STF-2001',
+        role: 'kitchen_staff',
+        department: 'Kitchen',
+        phone: kitchenUser.phone,
+        shift: 'Morning',
+        status: 'active',
+        isAvailable: true
+      },
+      {
+        user: riderUser._id,
+        employeeCode: 'STF-3001',
+        role: 'delivery_staff',
+        department: 'Delivery',
+        phone: riderUser.phone,
+        vehicleType: 'Honda CG 125',
+        vehicleNumber: 'LEC-9042',
+        shift: 'Evening',
+        status: 'active',
+        isAvailable: true
+      }
+    ]);
+
+    console.log('Seeding Restaurant Inventory Ingredients...');
+    const inventoryDocs = await Inventory.insertMany(BASE_INVENTORIES);
+    const invMap = Object.fromEntries(inventoryDocs.map((i) => [i.sku, i._id]));
+
+    console.log('Seeding Categories...');
+    const categoryDocs = await Category.insertMany(
+      RAW_CATEGORIES.map((c) => ({
+        ...c,
+        image: CATEGORY_IMAGE_MAP[c.slug] || c.image
+      }))
+    );
+    const catMap = Object.fromEntries(categoryDocs.map((cat) => [cat.slug, cat._id]));
+
+    console.log('Seeding Products...');
+    const allSeedProducts = buildCatalogProducts(catMap, categoryDocs, invMap);
 
     const productDocs = await Product.insertMany(allSeedProducts);
     console.log(`Seeded ${productDocs.length} PKR Products!`);
@@ -1480,12 +1549,28 @@ const seedData = async () => {
     console.log('Products Count:', productDocs.length);
     console.log('-------------------------------------------');
 
-    process.exit(0);
+    if (require.main === module) {
+      process.exit(0);
+    }
+    return { categoriesCount: categoryDocs.length, productsCount: productDocs.length };
   } catch (error) {
     console.error('Error during seeding:', error);
-    process.exit(1);
+    if (require.main === module) {
+      process.exit(1);
+    }
+    throw error;
   }
 };
 
-seedData();
+if (require.main === module) {
+  seedData();
+}
+
+module.exports = {
+  seedData,
+  ensureCatalogSeeded,
+  RAW_CATEGORIES,
+  BASE_INVENTORIES,
+  DEFAULT_SETTING
+};
 

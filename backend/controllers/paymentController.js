@@ -85,7 +85,10 @@ exports.initiatePayment = async (req, res, next) => {
     const merchantRef = `${order.orderNumber}-${Date.now().toString().slice(-6)}`;
     const amountPaisa = order.minorUnitSnapshot?.totalPaisa || Math.round(order.totalPrice * 100);
     const backendUrl = process.env.BACKEND_URL || `${req.protocol}://${req.get('host')}`;
-    const frontendUrl = process.env.FRONTEND_URL || req.headers.origin || 'http://localhost:5173';
+    const frontendUrl = (process.env.FRONTEND_URL || req.headers.origin || 'http://localhost:5173')
+      .split(',')[0]
+      .trim()
+      .replace(/\/$/, '');
 
     const initiation = buildGatewayInitiation({
       provider,

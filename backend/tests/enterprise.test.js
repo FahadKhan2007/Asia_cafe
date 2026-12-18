@@ -18,6 +18,7 @@ const Product = require('../models/Product');
 const Inventory = require('../models/Inventory');
 const InventoryMovement = require('../models/InventoryMovement');
 const AuditLog = require('../models/AuditLog');
+const { ensureCatalogSeeded } = require('../seeder');
 
 describe('Enterprise Security, Payment Webhooks, Inventory & Tenant Isolation Suite', () => {
   const createdIds = {
@@ -42,6 +43,7 @@ describe('Enterprise Security, Payment Webhooks, Inventory & Tenant Isolation Su
     if (mongoose.connection.readyState === 0) {
       await mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/asia_cafe');
     }
+    await ensureCatalogSeeded();
   });
 
   after(async () => {

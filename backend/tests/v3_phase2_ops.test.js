@@ -19,6 +19,7 @@ const PrepWasteLog = require('../models/PrepWasteLog');
 const OperationalChecklist = require('../models/OperationalChecklist');
 const EquipmentMaintenance = require('../models/EquipmentMaintenance');
 const ShiftHandover = require('../models/ShiftHandover');
+const { ensureCatalogSeeded } = require('../seeder');
 
 describe('V3 Phase 2: Restaurant Operations, Floor Plan, QR Ordering & KDS Prioritization', () => {
   const createdIds = {
@@ -46,6 +47,7 @@ describe('V3 Phase 2: Restaurant Operations, Floor Plan, QR Ordering & KDS Prior
     if (mongoose.connection.readyState === 0) {
       await mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/asia_cafe');
     }
+    await ensureCatalogSeeded();
 
     const ts = Date.now();
     const createUserWithRole = async (name, email, role) => {

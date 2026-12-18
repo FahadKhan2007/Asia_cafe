@@ -16,6 +16,15 @@ const { resolveKitchenStation } = require('../utils/kitchenRouting');
 
 const TERMINAL_ORDER_STATUSES = ['Cancelled', 'Rejected', 'Delivered', 'Picked Up', 'Completed'];
 
+const generateUniqueOrderNumber = async () => {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const candidate = `AC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const exists = await Order.exists({ orderNumber: candidate });
+    if (!exists) return candidate;
+  }
+  return `AC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 90)}`;
+};
+
 // @desc    Create new order (strict backend price & customization validation in paisas)
 // @route   POST /api/orders
 // @access  Public (Guest or Logged In)
@@ -288,7 +297,7 @@ exports.createOrder = async (req, res, next) => {
       totalPaisa = Math.max(0, totalPaisa - giftCardDiscountPaisa);
     }
 
-    const orderNumber = `AC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const orderNumber = await generateUniqueOrderNumber();
     const fulfillmentType =
       orderType === 'pickup' ? 'Self Pickup' : orderType === 'dine-in' ? 'Dine-in' : 'Home Delivery';
 
