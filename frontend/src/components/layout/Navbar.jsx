@@ -8,6 +8,7 @@ import {
   User,
   Search,
   ChevronDown,
+  LogIn,
   LogOut,
   PackageCheck,
   ShieldAlert,
@@ -280,7 +281,7 @@ const Navbar = () => {
           </nav>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Search toggle */}
             <button
               type="button"
@@ -511,9 +512,10 @@ const Navbar = () => {
             ) : (
               <Link
                 to="/login"
-                className="hidden sm:inline-flex items-center gap-1.5 bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A] px-4 py-2 rounded-xl text-xs font-bold hover:opacity-90 transition-opacity"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-[#0F172A] hover:bg-[#DC2626] dark:bg-white dark:hover:bg-[#F59E0B] text-white dark:text-[#0F172A] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition-colors"
               >
-                Sign In
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
+                <span>Sign In</span>
               </Link>
             )}
 
