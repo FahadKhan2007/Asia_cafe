@@ -1038,6 +1038,56 @@ const ensureCatalogSeeded = async () => {
     await Product.insertMany(missingProducts, { ordered: false });
   }
 
+  const defaultCoupons = [
+    {
+      code: 'WELCOME50',
+      discountType: 'percentage',
+      discountAmount: 50,
+      minOrderAmount: 1000,
+      maxDiscountAmount: 1000,
+      description: '50% OFF (up to Rs. 1,000) on your first online order!',
+      isActive: true,
+      usageLimit: 500,
+      expiryDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+    },
+    {
+      code: 'BURGERLOVE',
+      discountType: 'percentage',
+      discountAmount: 20,
+      minOrderAmount: 1500,
+      maxDiscountAmount: 1200,
+      description: '20% OFF on gourmet burgers and fast food combos!',
+      isActive: true,
+      usageLimit: 300,
+      expiryDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000)
+    },
+    {
+      code: 'ASIAFOOD',
+      discountType: 'fixed',
+      discountAmount: 400,
+      minOrderAmount: 2000,
+      maxDiscountAmount: 400,
+      description: 'Flat Rs. 400 OFF on orders of Rs. 2,000 or more.',
+      isActive: true,
+      usageLimit: 400,
+      expiryDate: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000)
+    },
+    {
+      code: 'FREEDELIVERY',
+      discountType: 'free_delivery',
+      discountAmount: 150,
+      minOrderAmount: 1200,
+      maxDiscountAmount: 300,
+      description: 'Free delivery across Lahore zones on orders above Rs. 1,200.',
+      isActive: true,
+      usageLimit: 600,
+      expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+    }
+  ];
+  for (const cp of defaultCoupons) {
+    await Coupon.findOneAndUpdate({ code: cp.code }, { $setOnInsert: cp }, { upsert: true });
+  }
+
   return {
     seeded: true,
     categoriesCount: await Category.countDocuments({ isActive: true }),

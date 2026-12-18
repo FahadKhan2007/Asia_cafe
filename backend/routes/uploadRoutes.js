@@ -90,7 +90,8 @@ router.post('/', protect, adminOnly, upload.single('image'), async (req, res, ne
       });
     }
 
-    const fileUrl = `/uploads/${req.file.filename}`;
+    const rawOrigin = (process.env.BACKEND_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+    const fileUrl = rawOrigin ? `${rawOrigin}/uploads/${req.file.filename}` : `/uploads/${req.file.filename}`;
     res.json({
       success: true,
       storage: 'local',

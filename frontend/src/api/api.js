@@ -6,8 +6,15 @@ const getCookie = (name) => {
   return match ? decodeURIComponent(match[1]) : '';
 };
 
+export const resolveApiBaseUrl = (rawUrl = import.meta.env.VITE_API_URL) => {
+  const trimmed = String(rawUrl || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '/api';
+  if (/\/api$/i.test(trimmed)) return trimmed;
+  return `${trimmed}/api`;
+};
+
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: resolveApiBaseUrl(),
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json'

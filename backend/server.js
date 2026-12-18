@@ -25,7 +25,7 @@ const httpServer = http.createServer(app);
 // Build strict CORS allowlist (never '*' with credentials)
 const configuredOrigins = (process.env.FRONTEND_URL || '')
   .split(',')
-  .map((o) => o.trim().replace(/\/$/, ''))
+  .map((o) => o.trim().replace(/\/$/, '').toLowerCase())
   .filter(Boolean);
 
 const defaultDevOrigins = [
@@ -55,7 +55,8 @@ app.use(
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
+      const cleanOrigin = origin ? origin.trim().replace(/\/$/, '').toLowerCase() : '';
+      if (!cleanOrigin || allowedOrigins.includes(cleanOrigin) || process.env.NODE_ENV !== 'production') {
         return callback(null, true);
       }
       return callback(new Error(`Origin ${origin} not allowed by CORS`));
@@ -176,12 +177,27 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
-  connectDB();
-  httpServer.listen(PORT, () => {
-    console.log(
-      `🚀 ASIA CAFE Server (Express 5 + Socket.IO) running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`
-    );
-  });
+  (async () => {
+    await connectDB();
+    if (process.env.SKIP_AUTO_SEED !== 'true') {
+      try {
+        const { ensureCatalogSeeded } = require('./seeder');
+        const seedResult = await ensureCatalogSeeded();
+        if (seedResult.seeded) {
+          console.log(
+            `✅ Auto-seeded catalog (${seedResult.categoriesCount} categories, ${seedResult.productsCount} products)`
+          );
+        }
+      } catch (err) {
+        console.error('Catalog startup seed check warning:', err.message);
+      }
+    }
+    httpServer.listen(PORT, () => {
+      console.log(
+        `🚀 ASIA CAFE Server (Express 5 + Socket.IO) running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`
+      );
+    });
+  })();
 
   const gracefulShutdown = async (signal) => {
     console.log(`\n${signal} received. Closing HTTP server & MongoDB connection...`);

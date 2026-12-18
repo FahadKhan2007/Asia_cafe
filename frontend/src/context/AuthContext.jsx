@@ -25,6 +25,15 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const getStoredToken = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('asia_cafe_user') || 'null');
+      return saved?.token || '';
+    } catch {
+      return '';
+    }
+  };
+
   const logout = useCallback(async () => {
     try {
       await API.post('/auth/logout');
@@ -38,9 +47,14 @@ export const AuthProvider = ({ children }) => {
     try {
       const { data } = await API.get('/auth/me');
       if (data.success && data.user) {
-        const merged = { ...(user || {}), ...data.user };
-        persistUser(merged);
-        return merged;
+        let latest = null;
+        setUser((prev) => {
+          const token = prev?.token || getStoredToken();
+          latest = { ...(prev || {}), ...data.user, ...(token ? { token } : {}) };
+          localStorage.setItem('asia_cafe_user', JSON.stringify(latest));
+          return latest;
+        });
+        return latest;
       }
     } catch (error) {
       if (error.response?.status === 401) {

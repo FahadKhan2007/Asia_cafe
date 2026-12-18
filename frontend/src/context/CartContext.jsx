@@ -96,15 +96,55 @@ export const CartProvider = ({ children }) => {
     };
   }, []);
 
+  const hydratedForUserRef = React.useRef('');
+
+  // Restore DB savedCart on login when local cart is empty before syncing
+  useEffect(() => {
+    if (!user?._id) {
+      hydratedForUserRef.current = '';
+      return;
+    }
+    if (hydratedForUserRef.current === user._id) return;
+    hydratedForUserRef.current = user._id;
+
+    if (cartItems.length === 0 && Array.isArray(user.savedCart) && user.savedCart.length > 0) {
+      const restored = user.savedCart.map((item) => {
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        const unitPrice = Number(item.price) || 0;
+        const key =
+          item.cartKey ||
+          generateCartKey(
+            item.product,
+            item.size,
+            item.addOns,
+            item.removedIngredients,
+            item.drinkChoice,
+            item.spiceChoice,
+            item.comboGroupId
+          );
+        return {
+          ...item,
+          cartKey: key,
+          quantity: qty,
+          itemTotal: item.itemTotal ?? Math.round(unitPrice * qty * 100) / 100
+        };
+      });
+      setCartItems(restored);
+    }
+  }, [user?._id]);
+
   // Persist cart locally and sync to MongoDB when authenticated
   useEffect(() => {
     localStorage.setItem('asia_cafe_cart', JSON.stringify(cartItems));
     if (user) {
       const payload = cartItems.map((item) => ({
+        cartKey: item.cartKey,
         product: item.product,
         name: item.name,
+        slug: item.slug || '',
         image: item.image,
         price: item.price,
+        basePrice: item.basePrice || item.price,
         quantity: item.quantity,
         size: item.size,
         drinkChoice: item.drinkChoice || '',
@@ -113,7 +153,8 @@ export const CartProvider = ({ children }) => {
         removedIngredients: item.removedIngredients || [],
         specialInstructions: item.specialInstructions || '',
         comboGroupId: item.comboGroupId || '',
-        comboLabel: item.comboLabel || ''
+        comboLabel: item.comboLabel || '',
+        itemTotal: item.itemTotal
       }));
       API.put('/auth/cart', { items: payload }).catch(() => {});
     }
