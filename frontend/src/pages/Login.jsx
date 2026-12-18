@@ -130,10 +130,11 @@ const Login = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 text-white py-3.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#DC2626]/25"
+              style={{ boxSizing: 'border-box', width: '100%' }}
+              className="w-full max-w-full box-border bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 text-white px-4 py-3.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#DC2626]/25 overflow-hidden"
             >
-              <LogIn className="w-4 h-4" />
-              {loading ? 'Signing in...' : requires2FA ? 'Verify & Sign In' : 'Sign In'}
+              <LogIn className="w-4 h-4 shrink-0" />
+              <span>{loading ? 'Signing in...' : requires2FA ? 'Verify & Sign In' : 'Sign In'}</span>
             </button>
           </form>
 
