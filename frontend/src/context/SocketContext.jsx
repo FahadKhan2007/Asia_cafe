@@ -7,11 +7,11 @@ import { useToast } from './ToastContext';
 const SocketContext = createContext();
 
 const resolveSocketUrl = () => {
-  const apiUrl = import.meta.env.VITE_API_URL;
-  if (apiUrl && apiUrl.startsWith('http')) {
-    return apiUrl.replace(/\/api\/?$/, '');
+  const apiUrl = String(import.meta.env.VITE_API_URL || '').trim();
+  if (apiUrl && /^https?:\/\//i.test(apiUrl)) {
+    return apiUrl.replace(/\/api\/?$/i, '').replace(/\/+$/, '');
   }
-  return undefined; // uses same origin via Vite /socket.io proxy
+  return undefined; // uses same origin via Vite /socket.io proxy in local dev
 };
 
 export const SocketProvider = ({ children }) => {
@@ -48,7 +48,12 @@ export const SocketProvider = ({ children }) => {
     const s = io(socketUrl, {
       path: '/socket.io',
       withCredentials: true,
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 2000,
+      reconnectionDelayMax: 15000,
+      timeout: 20000,
       auth: user?.token ? { token: user.token } : {}
     });
 

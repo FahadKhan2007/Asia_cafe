@@ -123,12 +123,14 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Health check endpoint & OpenAPI documentation
 app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'healthy',
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'healthy' : 'degraded',
     timestamp: new Date().toISOString(),
     service: 'ASIA CAFE API v2.0',
     currency: 'PKR',
     dbState: mongoose.connection.readyState,
+    dbConnected: dbReady,
     uptime: process.uptime(),
     cache: cacheService.stats(),
     jobQueue: jobQueue.getSummary()
@@ -177,9 +179,15 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
 
 if (require.main === module) {
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `🚀 ASIA CAFE Server (Express 5 + Socket.IO) listening on 0.0.0.0:${PORT} in ${process.env.NODE_ENV || 'development'} mode`
+    );
+  });
+
   (async () => {
-    await connectDB();
-    if (process.env.SKIP_AUTO_SEED !== 'true') {
+    const conn = await connectDB();
+    if (conn && process.env.SKIP_AUTO_SEED !== 'true') {
       try {
         const { ensureCatalogSeeded } = require('./seeder');
         const seedResult = await ensureCatalogSeeded();
@@ -192,11 +200,6 @@ if (require.main === module) {
         console.error('Catalog startup seed check warning:', err.message);
       }
     }
-    httpServer.listen(PORT, () => {
-      console.log(
-        `🚀 ASIA CAFE Server (Express 5 + Socket.IO) running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`
-      );
-    });
   })();
 
   const gracefulShutdown = async (signal) => {
@@ -216,7 +219,10 @@ if (require.main === module) {
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   process.on('unhandledRejection', (err) => {
-    console.error(`Unhandled Rejection Error: ${err.message}`);
+    console.error(`Unhandled Rejection Error: ${err?.message || err}`);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error(`Uncaught Exception: ${err?.message || err}`);
   });
 }
 

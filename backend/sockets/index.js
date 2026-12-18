@@ -14,8 +14,16 @@ const safeTimingEqual = (a, b) => {
 
 const initSocket = (httpServer, allowedOrigins) => {
   const io = new Server(httpServer, {
+    pingTimeout: 60000,
+    pingInterval: 25000,
     cors: {
-      origin: allowedOrigins,
+      origin: (origin, callback) => {
+        const cleanOrigin = origin ? origin.trim().replace(/\/$/, '').toLowerCase() : '';
+        if (!cleanOrigin || allowedOrigins.includes(cleanOrigin) || process.env.NODE_ENV !== 'production') {
+          return callback(null, true);
+        }
+        return callback(new Error(`Socket origin ${origin} not allowed by CORS`));
+      },
       methods: ['GET', 'POST', 'PUT'],
       credentials: true
     }

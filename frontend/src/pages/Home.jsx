@@ -17,7 +17,7 @@ import {
   CheckCircle2,
   CalendarClock
 } from 'lucide-react';
-import API from '../api/api';
+import API, { isProductionApiConfigured } from '../api/api';
 import FoodCard from '../components/ui/FoodCard';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -229,7 +229,11 @@ const Home = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
           <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs sm:text-sm font-bold text-[#DC2626]">
-              Could not reach the ASIA CAFE menu server. Make sure the backend server is running on port 5000.
+              {!isProductionApiConfigured()
+                ? 'Production API URL (VITE_API_URL) is not configured for this frontend deployment.'
+                : import.meta.env.PROD
+                ? 'Unable to reach the ASIA CAFE API server right now (it may be restarting or temporarily offline). Please try again shortly.'
+                : 'Unable to reach the local ASIA CAFE API server. Start the Express backend in development mode and retry.'}
             </p>
             <button
               type="button"

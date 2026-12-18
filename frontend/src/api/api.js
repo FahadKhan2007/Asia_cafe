@@ -13,9 +13,16 @@ export const resolveApiBaseUrl = (rawUrl = import.meta.env.VITE_API_URL) => {
   return `${trimmed}/api`;
 };
 
+export const isProductionApiConfigured = () => {
+  if (!import.meta.env.PROD) return true;
+  const val = String(import.meta.env.VITE_API_URL || '').trim();
+  return Boolean(val && !/localhost|127\.0\.0\.1/i.test(val));
+};
+
 const API = axios.create({
   baseURL: resolveApiBaseUrl(),
   withCredentials: true,
+  timeout: 25000,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -43,6 +50,25 @@ API.interceptors.request.use(
     return config;
   },
   (error) => Promise.reject(error)
+);
+
+// Automatically retry idempotent GET requests during transient 502/503/504 or host cold-starts
+API.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error?.config;
+    const method = (config?.method || '').toLowerCase();
+    const status = error?.response?.status;
+    const isTransient = !error?.response || status === 502 || status === 503 || status === 504;
+
+    if (config && method === 'get' && isTransient && (config._retryCount || 0) < 2) {
+      config._retryCount = (config._retryCount || 0) + 1;
+      await new Promise((r) => setTimeout(r, config._retryCount * 2000));
+      return API(config);
+    }
+
+    return Promise.reject(error);
+  }
 );
 
 export default API;
